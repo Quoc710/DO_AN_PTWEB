@@ -1,5 +1,7 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteCond %{HTTP:Authorization} ^(.*)
+    RewriteRule .* - [e=HTTP_AUTHORIZATION:%1]
 
     # Cho phép truy cập trực tiếp các file tĩnh có thật (CSS, JS, Hình ảnh, Font)
     RewriteCond %{REQUEST_FILENAME} !-f

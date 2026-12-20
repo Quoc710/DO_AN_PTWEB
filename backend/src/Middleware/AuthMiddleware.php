@@ -100,6 +100,14 @@ class AuthMiddleware
 
         // 2. Fallback Bearer token chỉ dùng khi chưa có PHP Session (API client/stateless)
         $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+        if ($authHeader === '' && function_exists('getallheaders')) {
+            foreach (getallheaders() as $hKey => $hVal) {
+                if (strcasecmp((string) $hKey, 'Authorization') === 0) {
+                    $authHeader = (string) $hVal;
+                    break;
+                }
+            }
+        }
         if (preg_match('/Bearer\s+(\S+)/i', $authHeader, $matches)) {
             $token = $matches[1];
             try {

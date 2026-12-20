@@ -38,13 +38,19 @@ class CheckoutController
         try {
             $body = Request::body();
             $customer = is_array($body['customer'] ?? null) ? $body['customer'] : [];
-            // UI keeps the customer token in localStorage; accept its verified identity as well
-            // as the PHP session so a logged-in customer can place tailored orders.
+            // Bắt buộc đăng nhập tài khoản Khách hàng / Thợ may mới được đặt mua hàng
             $sessionUser = AuthMiddleware::optionalRole('customer');
+            if (!is_array($sessionUser) || empty($sessionUser['MaKH'])) {
+                $adminCheck = AuthMiddleware::optionalRole('admin');
+                if (is_array($adminCheck) && !empty($adminCheck['MaTK'])) {
+                    Response::error('Tài khoản Quản trị viên không dùng để đặt mua hàng.', 403);
+                    return;
+                }
+                Response::error('Vui lòng đăng nhập tài khoản để đặt mua hàng.', 401);
+                return;
+            }
             // Gắn đơn với khách đã đăng nhập; không nhận MaKH do trình duyệt tự gửi.
-            $customer['maKH'] = is_array($sessionUser) && !empty($sessionUser['MaKH'])
-                ? (int) $sessionUser['MaKH']
-                : 0;
+            $customer['maKH'] = (int) $sessionUser['MaKH'];
             $items = is_array($body['items'] ?? null) ? $body['items'] : [];
             $shippingMethod = strtolower((string) ($body['shippingMethod'] ?? 'standard'));
             $method = strtolower((string) ($body['method'] ?? 'vietqr'));
