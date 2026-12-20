@@ -74,26 +74,7 @@ $navItems = [
     'lookbook' => ['Lookbook', '/index.php?module=lookbook&tab=lookbook', 'fa-images'],
 ];
 ?>
-<?php if ($isAdmin): ?>
-<!-- Thanh chế độ Xem trước của Quản trị viên (không mua hàng bằng tài khoản Admin) -->
-<div class="bg-indigo-950 text-white text-xs border-b border-indigo-900">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-indigo-500/30 text-indigo-200">
-                <i class="fa-solid fa-eye text-[10px]"></i>
-            </span>
-            <span>
-                <strong class="text-indigo-200">Chế độ Xem trước Quản trị viên</strong>
-                <span class="text-slate-300 hidden sm:inline"> · Tài khoản Admin dùng để kiểm tra hiển thị &amp; chỉnh sửa sản phẩm (ẩn chức năng đặt mua).</span>
-            </span>
-        </div>
-        <a href="/index.php?module=admin"
-           class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white text-slate-950 hover:bg-indigo-100 text-[11px] font-extrabold transition shrink-0">
-            <i class="fa-solid fa-gauge-high text-indigo-600"></i> Quay về Trung tâm Admin
-        </a>
-    </div>
-</div>
-<?php else: ?>
+<?php if (!$isAdmin): ?>
 <!-- Thanh thông báo Affiliate Referral (tự hiển thị khi có ?ref=... hoặc đã lưu trong phiên) -->
 <div id="auraRefBanner" class="<?= $activeAffiliate ? '' : 'hidden' ?> bg-slate-900 text-white text-xs border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
