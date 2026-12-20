@@ -2256,7 +2256,7 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
 
         function openHandoverModal(code) {
           if (!handoverModal) return;
-          currentHandoverOrder = allOrders.find(o => String(o.MaDon) === String(code)) || null;
+          currentHandoverOrder = onlineOrders.find(o => String(o.MaDon) === String(code)) || null;
           document.getElementById('handoverOrderCodeLabel').textContent = '#' + code;
           document.getElementById('handoverOrderCodeInput').value = code;
           document.getElementById('handoverTrackingInput').value = '';
