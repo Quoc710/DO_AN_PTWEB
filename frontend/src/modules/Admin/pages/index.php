@@ -155,7 +155,7 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
 
     <!-- Lịch sử Đơn hàng Online (Đơn đã hoàn tất, đã hủy, đã hoàn tiền) -->
     <div id="lich-su-don-hang-online" class="mt-7 pt-6 border-t border-slate-200 space-y-3.5">
-      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
@@ -164,22 +164,74 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
             </h3>
             <span id="orderHistorySummaryBadge" class="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">0 đơn</span>
           </div>
-          <p class="mt-0.5 text-[11px] text-slate-500">Mọi đơn hàng đã giao xong (lưu hóa đơn), đã hoàn tiền hoặc đã hủy sẽ tự động chuyển xuống mục lịch sử bên dưới để khu vực xử lý phía trên luôn gọn gàng.</p>
+          <p class="mt-0.5 text-[11px] text-slate-500">Mọi đơn hàng đã giao xong (lưu hóa đơn), đã hoàn tiền hoặc đã hủy tự động lưu tại đây để tra cứu nhanh theo nhiều tiêu chí.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <input type="search" id="orderHistSearch" placeholder="Tìm mã đơn, HĐ, tên khách, SĐT..."
-                 class="w-56 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] text-slate-700 focus:border-slate-900 focus:ring-0">
-          <select id="orderHistStatusFilter" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 focus:border-slate-900 focus:ring-0">
+        <span id="orderHistFilteredStats" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-1.5 whitespace-nowrap self-start sm:self-auto">Hiển thị: 0 đơn</span>
+      </div>
+
+      <!-- Bộ lọc đa tiêu chí cho Lịch sử Đơn hàng Online -->
+      <div class="rounded-xl border border-slate-200 bg-slate-50/80 p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 text-[11px]">
+        <div class="lg:col-span-3">
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tìm kiếm</label>
+          <input type="search" id="orderHistSearch" placeholder="Mã đơn, HĐ, tên khách, SĐT, vận đơn..."
+                 class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] text-slate-700 focus:border-slate-900 focus:ring-0">
+        </div>
+        <div class="lg:col-span-2">
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Trạng thái</label>
+          <select id="orderHistStatusFilter" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 focus:border-slate-900 focus:ring-0">
             <option value="all">Tất cả trạng thái</option>
             <option value="completed">Hoàn tất &amp; Đã lưu HĐ</option>
             <option value="da_huy">Đã hủy</option>
             <option value="da_hoan_tien">Đã hoàn tiền</option>
           </select>
-          <select id="orderHistTypeFilter" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 focus:border-slate-900 focus:ring-0">
-            <option value="all">Mọi loại đơn</option>
-            <option value="mua_vai">Mua vải</option>
-            <option value="dat_may">Đặt may</option>
+        </div>
+        <div class="lg:col-span-2">
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Loại đơn &amp; Thanh toán</label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <select id="orderHistTypeFilter" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-700 focus:border-slate-900 focus:ring-0">
+              <option value="all">Mọi loại</option>
+              <option value="mua_vai">Mua vải</option>
+              <option value="dat_may">Đặt may</option>
+            </select>
+            <select id="orderHistPayFilter" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-700 focus:border-slate-900 focus:ring-0">
+              <option value="all">Mọi PTTT</option>
+              <option value="vietqr">VietQR</option>
+              <option value="cod">COD</option>
+            </select>
+          </div>
+        </div>
+        <div class="lg:col-span-2">
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Đơn vị vận chuyển</label>
+          <select id="orderHistCarrierFilter" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 focus:border-slate-900 focus:ring-0">
+            <option value="all">Tất cả ĐVVC</option>
+            <option value="Giao Hàng Nhanh (GHN)">GHN</option>
+            <option value="Giao Hàng Tiết Kiệm (GHTK)">GHTK</option>
+            <option value="Viettel Post">Viettel Post</option>
+            <option value="J&T Express">J&amp;T Express</option>
+            <option value="__none__">Chưa gắn ĐVVC</option>
           </select>
+        </div>
+        <div class="lg:col-span-2">
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Khoảng ngày</label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <input type="date" id="orderHistDateFrom" title="Từ ngày" class="w-full rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[10px] text-slate-700 focus:border-slate-900 focus:ring-0">
+            <input type="date" id="orderHistDateTo" title="Đến ngày" class="w-full rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[10px] text-slate-700 focus:border-slate-900 focus:ring-0">
+          </div>
+        </div>
+        <div class="lg:col-span-1 flex flex-col justify-end">
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Sắp xếp</label>
+          <div class="flex items-center gap-1">
+            <select id="orderHistSort" class="w-full rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[10px] font-semibold text-slate-700 focus:border-slate-900 focus:ring-0" title="Sắp xếp lịch sử">
+              <option value="newest">Mới nhất</option>
+              <option value="oldest">Cũ nhất</option>
+              <option value="amount_desc">Tiền ↓</option>
+              <option value="amount_asc">Tiền ↑</option>
+            </select>
+            <button type="button" id="orderHistResetBtn" title="Đặt lại tất cả bộ lọc"
+                    class="shrink-0 rounded-lg border border-slate-200 bg-white hover:bg-slate-900 hover:text-white px-2 py-1.5 text-slate-600 transition">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -2077,9 +2129,16 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
 
         const historyBody = document.getElementById('adminOnlineOrderHistoryBody');
         const historySummaryBadge = document.getElementById('orderHistorySummaryBadge');
+        const histFilteredStats = document.getElementById('orderHistFilteredStats');
         const histSearchEl = document.getElementById('orderHistSearch');
         const histStatusEl = document.getElementById('orderHistStatusFilter');
         const histTypeEl = document.getElementById('orderHistTypeFilter');
+        const histPayEl = document.getElementById('orderHistPayFilter');
+        const histCarrierEl = document.getElementById('orderHistCarrierFilter');
+        const histDateFromEl = document.getElementById('orderHistDateFrom');
+        const histDateToEl = document.getElementById('orderHistDateTo');
+        const histSortEl = document.getElementById('orderHistSort');
+        const histResetBtn = document.getElementById('orderHistResetBtn');
 
         function isHistoryStatus(st) {
           return st === 'da_giao' || st === 'hoan_tat' || st === 'da_huy' || st === 'da_hoan_tien';
@@ -2116,6 +2175,11 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
           const q = (histSearchEl?.value || '').trim().toLowerCase();
           const stFilter = histStatusEl?.value || 'all';
           const typeFilter = histTypeEl?.value || 'all';
+          const payFilter = histPayEl?.value || 'all';
+          const carrierFilter = histCarrierEl?.value || 'all';
+          const dFrom = histDateFromEl?.value || '';
+          const dTo = histDateToEl?.value || '';
+          const sortMode = histSortEl?.value || 'newest';
 
           const filtered = historyAll.filter(o => {
             const st = o.TrangThai || '';
@@ -2126,7 +2190,19 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
             const loai = o.LoaiDon === 'dat_may' ? 'dat_may' : 'mua_vai';
             if (typeFilter !== 'all' && loai !== typeFilter) return false;
 
+            const pay = String(o.PhuongThucThanhToan || '').toLowerCase() === 'cod' ? 'cod' : 'vietqr';
+            if (payFilter !== 'all' && pay !== payFilter) return false;
+
+            const dvvc = String(o.DonViVanChuyen || '').trim();
+            if (carrierFilter === '__none__' && dvvc !== '') return false;
+            if (carrierFilter !== 'all' && carrierFilter !== '__none__' && dvvc !== carrierFilter) return false;
+
+            const dateStr = String(o.NgayGiaoThanhCong || o.NgayHuy || o.NgayCapNhat || o.NgayTao || '').slice(0, 10);
+            if (dFrom && dateStr && dateStr < dFrom) return false;
+            if (dTo && dateStr && dateStr > dTo) return false;
+
             if (q) {
+              const itemsSearch = (o.items || []).map(it => it.TenSP || '').join(' ');
               const hay = [
                 '#' + (o.MaDon || ''),
                 o.MaDon || '',
@@ -2135,12 +2211,26 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
                 o.SDT || '',
                 o.MaVanDon || '',
                 o.DonViVanChuyen || '',
-                o.LyDoHuy || ''
+                o.LyDoHuy || '',
+                itemsSearch
               ].join(' ').toLowerCase();
               if (!hay.includes(q)) return false;
             }
             return true;
           });
+
+          filtered.sort((a, b) => {
+            if (sortMode === 'amount_desc') return (Number(b.TongThanhToan) || 0) - (Number(a.TongThanhToan) || 0);
+            if (sortMode === 'amount_asc') return (Number(a.TongThanhToan) || 0) - (Number(b.TongThanhToan) || 0);
+            const tA = String(a.NgayGiaoThanhCong || a.NgayHuy || a.NgayCapNhat || a.NgayTao || '');
+            const tB = String(b.NgayGiaoThanhCong || b.NgayHuy || b.NgayCapNhat || b.NgayTao || '');
+            return sortMode === 'oldest' ? tA.localeCompare(tB) : tB.localeCompare(tA);
+          });
+
+          const totalFilteredAmt = filtered.reduce((acc, o) => acc + (Number(o.TongThanhToan) || 0), 0);
+          if (histFilteredStats) {
+            histFilteredStats.textContent = `Hiển thị: ${filtered.length}/${historyAll.length} đơn · ${money(totalFilteredAmt)}`;
+          }
 
           if (!filtered.length) {
             historyBody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-400">Không có đơn hàng nào trong lịch sử khớp bộ lọc hiện tại.</td></tr>';
@@ -2578,8 +2668,20 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
           } catch (error) { window.alert(error.message); button.disabled = false; }
         });
         histSearchEl?.addEventListener('input', renderHistory);
-        histStatusEl?.addEventListener('change', renderHistory);
-        histTypeEl?.addEventListener('change', renderHistory);
+        [histStatusEl, histTypeEl, histPayEl, histCarrierEl, histDateFromEl, histDateToEl, histSortEl].forEach(el => {
+          el?.addEventListener('change', renderHistory);
+        });
+        histResetBtn?.addEventListener('click', () => {
+          if (histSearchEl) histSearchEl.value = '';
+          if (histStatusEl) histStatusEl.value = 'all';
+          if (histTypeEl) histTypeEl.value = 'all';
+          if (histPayEl) histPayEl.value = 'all';
+          if (histCarrierEl) histCarrierEl.value = 'all';
+          if (histDateFromEl) histDateFromEl.value = '';
+          if (histDateToEl) histDateToEl.value = '';
+          if (histSortEl) histSortEl.value = 'newest';
+          renderHistory();
+        });
         document.getElementById('refreshOnlineOrders')?.addEventListener('click', load);
         window.reloadAdminOnlineOrders = load;
         load();
