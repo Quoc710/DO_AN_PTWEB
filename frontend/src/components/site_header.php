@@ -392,6 +392,25 @@ $navItems = [
         'ViTri' => $sessionUser['ViTri'] ?? null,
     ] : null, JSON_UNESCAPED_UNICODE) ?>;
 
+    window.AURA_IS_LOGGED_IN = <?= $isLoggedIn ? 'true' : 'false' ?>;
+    window.AURA_IS_ADMIN = <?= $isAdmin ? 'true' : 'false' ?>;
+    window.requireLoginToShop = function (actionLabel) {
+        if (window.AURA_IS_ADMIN) {
+            if (window.auraToast) window.auraToast('Tài khoản Quản trị viên không dùng để mua hàng.', 'error');
+            return false;
+        }
+        if (!window.AURA_IS_LOGGED_IN) {
+            if (window.auraToast) {
+                window.auraToast('Vui lòng đăng nhập tài khoản để ' + (actionLabel || 'đặt mua hàng') + '.', 'error');
+            }
+            setTimeout(function () {
+                window.location.href = '/index.php?module=auth';
+            }, 600);
+            return false;
+        }
+        return true;
+    };
+
     function syncAuthHeader() {
         try {
             if (HAS_PHP_SESSION && PHP_SESSION_SUMMARY) {

@@ -1502,6 +1502,7 @@ require $componentsDir . '/site_header.php';
     }
 
     function addCurrentItemToCart() {
+        if (typeof window.requireLoginToShop === 'function' && !window.requireLoginToShop('thêm vào giỏ hàng')) return;
         if (!currentBuyItem) return;
         const soMet = Math.max(0.5, Math.round((parseFloat(document.getElementById('buySoMet').value) || 0.5) * 10) / 10);
         const ref = currentBuyItem.refCode || (window.getAuraAffiliateRef ? window.getAuraAffiliateRef() : '');
@@ -1527,6 +1528,7 @@ require $componentsDir . '/site_header.php';
     }
 
     function buyNowCurrentItem() {
+        if (typeof window.requireLoginToShop === 'function' && !window.requireLoginToShop('đặt mua hàng')) return;
         if (!currentBuyItem) return;
         const soMet = Math.max(0.5, Math.round((parseFloat(document.getElementById('buySoMet').value) || 0.5) * 10) / 10);
         const ref = currentBuyItem.refCode || (window.getAuraAffiliateRef ? window.getAuraAffiliateRef() : '');
@@ -1565,6 +1567,7 @@ require $componentsDir . '/site_header.php';
     }
 
     function openAffiliateBuyModal(title, img, fabricCode, fabricName, donGia, metricStr, refCode, tailorName, mode, sizeChart = [], lookbookId = 0, laborPrice = 0) {
+        if (typeof window.requireLoginToShop === 'function' && !window.requireLoginToShop(mode === 'tailor' ? 'đặt may thành phẩm' : 'mua vải')) return;
         document.getElementById('buyModalTitle').innerText = title;
         document.getElementById('buyModalImg').src = img;
         document.getElementById('buyModalFabric').innerText = fabricCode + ' - ' + fabricName;
@@ -1651,6 +1654,7 @@ require $componentsDir . '/site_header.php';
     }
 
     function addTailoredToCart() {
+        if (typeof window.requireLoginToShop === 'function' && !window.requireLoginToShop('đặt may thành phẩm')) return;
         if (!currentBuyItem || !currentBuyItem.lookbookId || currentBuyItem.laborPrice <= 0) return;
         const select = document.getElementById('buySizeSelect');
         const option = select && select.options[select.selectedIndex];

@@ -66,6 +66,9 @@
      * @param {'cart'|'checkout'} mode
      */
     window.auraStorefrontAddToCart = function (payload, mode) {
+        if (typeof window.requireLoginToShop === 'function' && !window.requireLoginToShop(mode === 'checkout' ? 'đặt mua hàng' : 'thêm vào giỏ hàng')) {
+            return false;
+        }
         if (!payload || payload.inStock === false) {
             if (window.auraToast) window.auraToast('Mẫu vải này hiện đang tạm hết hàng.', 'error');
             return false;

@@ -25,6 +25,26 @@ require __DIR__ . '/../components/header.php';
                 </a>
             </div>
         </section>
+    <?php elseif (empty($isLoggedIn)): ?>
+        <section class="rounded-3xl border border-slate-200 bg-white p-8 sm:p-10 text-center shadow-sm max-w-xl mx-auto my-6">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center text-xl mb-4">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+            <h1 class="text-xl font-extrabold text-slate-900">Vui lòng đăng nhập để xem giỏ hàng &amp; mua vải</h1>
+            <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                Bạn cần đăng nhập tài khoản để thêm sản phẩm vào giỏ, áp dụng mã giảm giá và theo dõi đơn hàng của mình.
+            </p>
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <a href="/index.php?module=auth"
+                   class="px-5 py-3 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-extrabold transition shadow-sm inline-flex items-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i> Đăng nhập ngay
+                </a>
+                <a href="/index.php?module=register"
+                   class="px-5 py-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition inline-flex items-center gap-2">
+                    <i class="fa-solid fa-user-plus"></i> Tạo tài khoản mới
+                </a>
+            </div>
+        </section>
     <?php else: ?>
     <div class="flex flex-col w-full pb-16">
         <!-- Wholesale shipping discount banner -->
