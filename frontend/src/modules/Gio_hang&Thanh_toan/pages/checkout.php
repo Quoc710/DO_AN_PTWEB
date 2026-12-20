@@ -1,10 +1,32 @@
 <?php
-$pageTitle = 'Thanh toán đơn vải - Aura Fabrics';
+$pageTitle = 'Thanh toán đơn vải — Tiệm Vải Online';
 $activeNav = 'checkout';
 require __DIR__ . '/../components/head.php';
 require __DIR__ . '/../components/header.php';
 ?>
-<main class="w-full pt-20 bg-background max-w-7xl mx-auto px-gutter">
+<main class="w-full py-8 bg-background max-w-7xl mx-auto px-gutter flex-1">
+    <?php if (!empty($isAdminView) || !empty($isAdmin)): ?>
+        <section class="rounded-3xl border border-indigo-200 bg-white p-8 sm:p-10 text-center shadow-sm max-w-2xl mx-auto my-6">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl mb-4">
+                <i class="fa-solid fa-gauge-high"></i>
+            </div>
+            <h1 class="text-xl font-extrabold text-slate-900">Tài khoản Quản trị viên không thực hiện thanh toán đơn</h1>
+            <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                Để kiểm tra trải nghiệm đặt hàng &amp; thanh toán, hãy mở 1 tab khác và đăng nhập bằng tài khoản Khách hàng (hoặc đổi tài khoản ở tab này).
+            </p>
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <a href="/index.php?module=admin&amp;section=don-hang-online"
+                   class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition shadow-sm inline-flex items-center gap-2">
+                    <i class="fa-solid fa-boxes-packing"></i> Về Quản lý Đơn Online (Admin)
+                </a>
+                <a href="/index.php?module=auth"
+                   class="px-5 py-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition inline-flex items-center gap-2">
+                    <i class="fa-solid fa-repeat"></i> Đổi sang tài khoản Khách hàng
+                </a>
+            </div>
+        </section>
+        </main>
+    <?php else: ?>
     <div class="flex flex-col w-full pb-16">
         <div class="flex items-center gap-2 mb-space-md">
             <a href="/index.php?module=cart" class="flex items-center gap-1 font-label-md text-label-md text-outline hover:text-primary">
@@ -33,7 +55,7 @@ require __DIR__ . '/../components/header.php';
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-xs font-bold text-slate-600 mb-1" for="ckAddress">Địa chỉ chi tiết *</label>
-                        <input id="ckAddress" type="text" class="w-full border border-surface-container-high rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-slate-900" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành">
+                        <input id="ckAddress" type="text" autocomplete="shipping street-address" class="w-full border border-surface-container-high rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-slate-900" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-600 mb-1" for="ckEmail">Email (không bắt buộc)</label>
@@ -44,6 +66,10 @@ require __DIR__ . '/../components/header.php';
                         <input id="ckNote" type="text" class="w-full border border-surface-container-high rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-slate-900" placeholder="Bọc màng PE chống nước, dán thẻ mã màu...">
                     </div>
                 </div>
+                <label id="saveDefaultAddressRow" class="mt-4 flex items-start gap-2 text-[13px] text-slate-700">
+                    <input id="saveDefaultAddress" type="checkbox" class="mt-0.5 accent-slate-900" checked>
+                    <span><strong>Lưu làm địa chỉ mặc định</strong><span class="block text-[11px] text-outline mt-0.5">Lần mua sau sẽ tự điền địa chỉ này cho tài khoản của bạn.</span></span>
+                </label>
                 <div class="mt-3 flex items-center gap-1.5 text-[12px] text-secondary">
                     <span class="material-symbols-outlined text-[16px]">verified</span>
                     <span>Được đồng kiểm tra khổ vải và mác nhãn khi nhận hàng</span>
@@ -63,22 +89,18 @@ require __DIR__ . '/../components/header.php';
                         <span class="material-symbols-outlined text-[15px]">verified</span> Đóng gói an toàn
                     </span>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <p id="shippingEstimateStatus" class="text-[12px] text-outline mb-3">Nhập địa chỉ nhận hàng để hệ thống ước tính quãng đường và phí giao.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <label class="shipping-option relative flex gap-3 p-4 border-2 border-surface-container-high rounded-xl cursor-pointer hover:border-emerald-300 transition-all">
                         <input type="radio" name="shippingMethod" value="economy" class="mt-1 accent-emerald-700">
                         <span class="material-symbols-outlined text-emerald-700">eco</span>
-                        <span class="flex-1 min-w-0"><strong class="block text-sm text-on-surface">Tiết kiệm</strong><span class="block text-[11px] text-outline mt-1">4–6 ngày · Gói gọn nhẹ</span><span class="block text-xs font-bold text-emerald-700 mt-2">15.000đ</span></span>
+                        <span class="flex-1 min-w-0"><strong class="block text-sm text-on-surface">Tiết kiệm</strong><span id="economyShippingEta" class="block text-[11px] text-outline mt-1">Thời gian dự kiến sẽ hiện sau khi nhập địa chỉ</span><span id="economyShippingFee" class="block text-xs font-bold text-emerald-700 mt-2">--</span></span>
                     </label>
                     <label class="shipping-option relative flex gap-3 p-4 border-2 border-emerald-700 bg-emerald-50/60 rounded-xl cursor-pointer hover:border-emerald-700 transition-all">
                         <input type="radio" name="shippingMethod" value="standard" class="mt-1 accent-emerald-700" checked>
                         <span class="material-symbols-outlined text-emerald-700">local_shipping</span>
-                        <span class="flex-1 min-w-0"><strong class="block text-sm text-on-surface">Tiêu chuẩn</strong><span class="block text-[11px] text-outline mt-1">2–4 ngày · Phổ biến nhất</span><span class="block text-xs font-bold text-emerald-700 mt-2">30.000đ</span></span>
+                        <span class="flex-1 min-w-0"><strong class="block text-sm text-on-surface">Tiêu chuẩn</strong><span id="standardShippingEta" class="block text-[11px] text-outline mt-1">Thời gian dự kiến sẽ hiện sau khi nhập địa chỉ</span><span id="standardShippingFee" class="block text-xs font-bold text-emerald-700 mt-2">--</span></span>
                         <span class="absolute top-2 right-2 text-[9px] rounded-full bg-emerald-700 text-white px-2 py-0.5 font-bold">ĐỀ XUẤT</span>
-                    </label>
-                    <label class="shipping-option relative flex gap-3 p-4 border-2 border-surface-container-high rounded-xl cursor-pointer hover:border-amber-300 transition-all">
-                        <input type="radio" name="shippingMethod" value="express" class="mt-1 accent-amber-600">
-                        <span class="material-symbols-outlined text-amber-600">bolt</span>
-                        <span class="flex-1 min-w-0"><strong class="block text-sm text-on-surface">Hỏa tốc</strong><span class="block text-[11px] text-outline mt-1">1–2 ngày · Ưu tiên xử lý</span><span class="block text-xs font-bold text-amber-700 mt-2">50.000đ</span></span>
                     </label>
                 </div>
             </div>
@@ -94,13 +116,13 @@ require __DIR__ . '/../components/header.php';
             </div>
             <div class="px-6 py-3 border-b border-surface-container flex items-center gap-2">
                 <span class="bg-slate-900 text-white text-[11px] font-bold px-1.5 py-0.5 rounded">Mall</span>
-                <span class="font-semibold text-on-surface text-[14px]">AURA FABRICS - KHO VẢI SỈ &amp; ATELIER</span>
+                <span class="font-semibold text-on-surface text-[14px]">TIỆM VẢI ONLINE — KHO VẢI SỈ &amp; ĐẶT MAY</span>
             </div>
             <div id="checkoutItems"></div>
             <div id="checkoutEmpty" class="hidden p-10 text-center">
                 <span class="material-symbols-outlined text-[40px] text-outline">shopping_bag</span>
                 <p class="font-headline-sm text-headline-sm text-on-surface mt-2">Chưa có sản phẩm để thanh toán</p>
-                <a href="/index.php?module=lookbook&tab=lookbook" class="inline-flex mt-4 px-4 py-2 rounded-lg bg-primary text-on-primary font-label-md">Chọn vải ngay</a>
+                <a href="/index.php?module=storefront&amp;page=catalog" class="inline-flex mt-4 px-4 py-2 rounded-lg bg-primary text-on-primary font-label-md">Chọn vải ngay</a>
             </div>
             <div class="px-6 py-3 border-b border-surface-container flex items-center justify-between bg-surface-container-low/40 text-[14px]">
                 <div class="flex items-center gap-2 text-on-surface">
@@ -149,6 +171,13 @@ require __DIR__ . '/../components/header.php';
                 <div class="flex items-center gap-2 mb-4">
                     <span class="material-symbols-outlined text-slate-900 text-[22px]">account_balance</span>
                     <span class="text-[16px] font-bold text-on-surface">Phương thức thanh toán</span>
+                </div>
+                <div id="tailoringPaymentNotice" class="hidden mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 flex items-start gap-2.5">
+                    <i class="fa-solid fa-scissors text-emerald-700 mt-0.5"></i>
+                    <div>
+                        <strong class="block font-bold">Đơn hàng có sản phẩm Đặt may thành phẩm</strong>
+                        <span>Để Thợ may tiến hành cắt vải và may theo số đo/size đã chọn, đơn đặt may chỉ hỗ trợ thanh toán trước qua <strong>VietQR</strong> và yêu cầu đăng nhập tài khoản khách hàng.</span>
+                    </div>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <label class="payment-option flex items-start gap-3 border-2 border-slate-900 bg-slate-100 rounded-xl p-4 cursor-pointer transition-all">
@@ -204,7 +233,7 @@ require __DIR__ . '/../components/header.php';
             </div>
 
             <div class="px-6 py-6 flex flex-col md:flex-row items-center justify-between gap-4">
-                <p class="text-[13px] text-outline">Nhấn "Đặt hàng" đồng nghĩa với việc bạn đồng ý tuân theo <a class="text-indigo-600 hover:underline" href="#">Điều khoản Dịch vụ Aura Fabrics</a>.</p>
+                <p class="text-[13px] text-outline">Nhấn "Đặt hàng" đồng nghĩa với việc bạn đồng ý tuân theo <a class="text-indigo-600 hover:underline" href="#">Điều khoản Dịch vụ Tiệm Vải Online</a>.</p>
                 <button type="button" id="btnPlaceOrder"
                         class="w-full md:w-64 py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-[15px] uppercase rounded shadow tracking-wide transition-colors flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
                     <span id="btnPlaceOrderLabel">ĐẶT HÀNG</span>
@@ -255,7 +284,7 @@ require __DIR__ . '/../components/header.php';
                 </div>
                 <div class="flex items-center justify-between p-3">
                     <span class="text-outline">Chủ tài khoản</span>
-                    <strong id="bankAccountName" class="text-on-surface text-right">AURA FABRICS</strong>
+                    <strong id="bankAccountName" class="text-on-surface text-right">TIEM VAI ONLINE</strong>
                 </div>
                 <div class="flex items-center justify-between p-3 bg-slate-100">
                     <span class="text-slate-900 font-semibold">Nội dung chuyển khoản</span>
@@ -283,8 +312,11 @@ require __DIR__ . '/../components/header.php';
                 <button type="button" id="btnGoSuccess" class="hidden flex-1 py-3 rounded-xl bg-secondary hover:bg-[#005137] text-white text-xs font-bold uppercase tracking-wide">
                     Xem đơn đã thanh toán
                 </button>
+                <button type="button" id="btnCancelUnpaidOrder" class="px-4 py-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 text-xs font-bold transition">
+                    Hủy đơn &amp; Nhả kho
+                </button>
                 <button type="button" id="btnClosePayment2" class="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
-                    Đóng
+                    Đóng (Giữ 15p)
                 </button>
             </div>
 
@@ -295,5 +327,6 @@ require __DIR__ . '/../components/header.php';
     </div>
 </div>
 
-<script src="/frontend/src/modules/Gio_hang%26Thanh_toan/api/checkout.js?v=2"></script>
+<script src="/frontend/src/modules/Gio_hang%26Thanh_toan/api/checkout.js?v=15"></script>
+<?php endif; ?>
 <?php require __DIR__ . '/../components/footer.php'; ?>

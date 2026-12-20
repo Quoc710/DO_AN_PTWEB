@@ -6,6 +6,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Middleware\AuthMiddleware;
 use App\Modules\Tai_Khoan\Services\AuthService;
+use App\Security\AuthToken;
 use Exception;
 
 class AuthController
@@ -26,7 +27,7 @@ class AuthController
                 'Email' => $user['Email'] ?? '',
                 'time'  => time(),
             ];
-            $user['token'] = base64_encode(json_encode($payload));
+            $user['token'] = AuthToken::issue($payload);
             return $user;
         }
 
@@ -36,7 +37,7 @@ class AuthController
             'TenTK' => $user['TenTK'],
             'time' => time(),
         ];
-        $user['token'] = base64_encode(json_encode($payload));
+        $user['token'] = AuthToken::issue($payload);
         return $user;
     }
 
@@ -99,12 +100,16 @@ class AuthController
             $account = $this->authService->verifyEmail((string)$token);
 
             if (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json')) {
-                Response::success($account, 'Tài khoản đã được kích hoạt thành công!');
+                $msg = !empty($account['is_affiliate_request'])
+                    ? 'Email đã được xác thực! Hồ sơ Đối tác Thợ May của bạn đã chuyển sang hàng chờ Admin xét duyệt.'
+                    : 'Tài khoản đã được kích hoạt thành công!';
+                Response::success($account, $msg);
                 return;
             }
 
             $alreadyActivated = !empty($account['already_activated']);
-            $this->renderVerificationSuccessPage($account['TenNV'], $account['TenTK'], $alreadyActivated);
+            $isAffiliateReq = !empty($account['is_affiliate_request']);
+            $this->renderVerificationSuccessPage($account['TenNV'], $account['TenTK'], $alreadyActivated, $isAffiliateReq);
         } catch (Exception $e) {
             if (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json')) {
                 Response::error($e->getMessage(), 400);
@@ -115,24 +120,32 @@ class AuthController
         }
     }
 
-    private function renderVerificationSuccessPage(string $tenNV, string $tenTK, bool $alreadyActivated = false): void
+    private function renderVerificationSuccessPage(string $tenNV, string $tenTK, bool $alreadyActivated = false, bool $isAffiliateReq = false): void
     {
         $safeName = htmlspecialchars($tenNV, ENT_QUOTES, 'UTF-8');
         $safeUser = htmlspecialchars($tenTK, ENT_QUOTES, 'UTF-8');
 
-        $title = $alreadyActivated ? 'Tài khoản đã kích hoạt' : 'Kích hoạt thành công!';
-        $desc = $alreadyActivated 
-            ? "Tài khoản <span class=\"font-mono text-xs bg-[#f5f2ff] px-2 py-1 rounded\">@{$safeUser}</span> của bạn đã được kích hoạt trước đó và sẵn sàng để đăng nhập."
-            : "Xin chào <strong class=\"text-black\">{$safeName}</strong>!<br>Tài khoản <span class=\"font-mono text-xs bg-[#f5f2ff] px-2 py-1 rounded\">@{$safeUser}</span> của bạn đã được kích hoạt thành công và sẵn sàng để đăng nhập.";
+        if ($isAffiliateReq) {
+            $title = $alreadyActivated ? 'Email Thợ May đã xác thực' : 'Xác thực email thành công!';
+            $desc = "Xin chào <strong class=\"text-black\">{$safeName}</strong>!<br>Email <span class=\"font-mono text-xs bg-emerald-50 text-emerald-800 px-2 py-1 rounded\">{$safeUser}</span> đã được xác nhận chính chủ.<br><br>Hồ sơ đăng ký <strong>Đối tác Thợ May</strong> của bạn hiện đã chuyển sang hàng chờ <strong>Admin xét duyệt</strong>. Ngay khi được duyệt, hệ thống sẽ gửi email thông báo để bạn đăng nhập Cổng Thợ May!";
+            $loginUrl = '/?module=auth';
+            $btnLabel = 'Quay về trang Đăng nhập';
+        } else {
+            $title = $alreadyActivated ? 'Tài khoản đã kích hoạt' : 'Kích hoạt thành công!';
+            $desc = $alreadyActivated 
+                ? "Tài khoản <span class=\"font-mono text-xs bg-[#f5f2ff] px-2 py-1 rounded\">@{$safeUser}</span> của bạn đã được kích hoạt trước đó và sẵn sàng để đăng nhập."
+                : "Xin chào <strong class=\"text-black\">{$safeName}</strong>!<br>Tài khoản <span class=\"font-mono text-xs bg-[#f5f2ff] px-2 py-1 rounded\">@{$safeUser}</span> của bạn đã được kích hoạt thành công và sẵn sàng để đăng nhập.";
+            $loginUrl = '/?module=auth&verified=1';
+            $btnLabel = 'Đến màn hình Đăng nhập';
+        }
 
-        $loginUrl = '/frontend/src/modules/Tai_khoan/pages/auth.html?verified=1';
         echo <<<HTML
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{$title} - AURA MINIMAL</title>
+  <title>{$title} - Tiệm Vải Online</title>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -144,14 +157,14 @@ class AuthController
     </div>
     <div class="flex items-center gap-2 mb-3">
       <span class="w-2 h-2 rounded-full bg-black inline-block"></span>
-      <span class="text-xs uppercase tracking-[0.2em] font-semibold">AURA MINIMAL</span>
+      <span class="text-xs uppercase tracking-[0.2em] font-semibold">TIỆM VẢI ONLINE</span>
     </div>
     <h1 class="text-2xl font-bold mb-2">{$title}</h1>
     <p class="text-sm text-[#5b5e6b] mb-6 leading-relaxed">
       {$desc}
     </p>
     <a href="{$loginUrl}" onclick="return goBackToLogin()" class="w-full py-3 px-4 bg-black text-white font-medium text-sm rounded-lg flex items-center justify-center gap-2 hover:bg-[#2f2f3e] transition-colors">
-      <span>Đến màn hình Đăng nhập</span>
+      <span>{$btnLabel}</span>
       <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
     </a>
   </div>
@@ -159,12 +172,12 @@ class AuthController
     function goBackToLogin() {
       if (window.opener && !window.opener.closed) {
         try {
-          window.opener.location.href = '/frontend/src/modules/Tai_khoan/pages/auth.html?verified=1';
+          window.opener.location.href = '{$loginUrl}';
           window.close();
           return false;
         } catch (e) {}
       }
-      window.location.href = '/frontend/src/modules/Tai_khoan/pages/auth.html?verified=1';
+      window.location.href = '{$loginUrl}';
       return false;
     }
   </script>
@@ -177,14 +190,14 @@ HTML;
     private function renderVerificationErrorPage(string $errorMessage): void
     {
         $safeMsg = htmlspecialchars($errorMessage, ENT_QUOTES, 'UTF-8');
-        $loginUrl = '/frontend/src/modules/Tai_khoan/pages/auth.html';
+        $loginUrl = '/?module=auth';
         echo <<<HTML
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Lỗi kích hoạt tài khoản - AURA MINIMAL</title>
+  <title>Lỗi kích hoạt tài khoản - Tiệm Vải Online</title>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -211,14 +224,29 @@ HTML;
     public function me(): void
     {
         $user = AuthMiddleware::check();
-        $freshUser = $this->authService->getCurrentUser() ?? $user;
+        $freshUser = $this->authService->getCurrentUser($user) ?? $user;
         $userWithToken = $this->attachToken($freshUser);
         Response::success($userWithToken, 'Thông tin tài khoản hiện tại');
     }
 
+    public function bindTab(): void
+    {
+        \App\Core\Session::init();
+        $tabId = \App\Core\Session::requestedTabId();
+        $acctKey = \App\Core\Session::requestedAccountKey();
+        if ($tabId !== null && $acctKey !== null && \App\Core\Session::getAccountUser($acctKey) !== null) {
+            \App\Core\Session::bindTab($tabId, $acctKey);
+        }
+        Response::success(['tabId' => $tabId, 'acct' => $acctKey], 'OK');
+    }
+
     public function logout(): void
     {
-        $this->authService->logout();
+        $body = Request::body();
+        $scope = $_GET['scope'] ?? $body['scope'] ?? null;
+        $acctKey = $_SERVER['HTTP_X_AURA_TAB_ACCOUNT'] ?? $_GET['_as'] ?? $body['acct'] ?? null;
+        $tabId = \App\Core\Session::requestedTabId();
+        $this->authService->logout(is_string($scope) ? $scope : null, is_string($acctKey) ? $acctKey : null, $tabId);
         Response::success(null, 'Đăng xuất thành công');
     }
 
@@ -262,8 +290,8 @@ HTML;
 
         try {
             $user = $this->authService->loginKhachHang($email, $password);
-            $payload = ['MaKH' => $user['MaKH'], 'Email' => $user['Email'], 'time' => time()];
-            $user['token'] = base64_encode(json_encode($payload));
+            $payload = ['MaKH' => $user['MaKH'], 'Email' => $user['Email']];
+            $user['token'] = AuthToken::issue($payload);
             Response::success($user, 'Đăng nhập thành công');
         } catch (\Exception $e) {
             Response::error($e->getMessage(), 401);

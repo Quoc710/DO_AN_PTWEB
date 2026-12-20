@@ -12,6 +12,11 @@ if ($view === 'dashboard' || $view === 'profile') {
     exit;
 }
 
-// Mặc định hoặc view=auth: trang Đăng nhập & Đăng ký
+if ($view === 'register' || $view === 'dang-ky') {
+    require __DIR__ . '/register.html';
+    exit;
+}
+
+// Mặc định hoặc view=auth: trang Đăng nhập riêng biệt
 require __DIR__ . '/auth.html';
 

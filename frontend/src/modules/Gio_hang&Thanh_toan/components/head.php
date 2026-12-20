@@ -12,7 +12,7 @@ $userEmail = $sessionUser
 $roleTitle = $sessionUser ? 'Khách Hàng' : 'Khách';
 $firstLetter = mb_strtoupper(mb_substr($displayName, 0, 1, 'UTF-8'));
 
-$pageTitle = $pageTitle ?? 'Aura Fabrics - Kho Vải Thời Trang & May Mặc Cao Cấp';
+$pageTitle = $pageTitle ?? 'Tiệm Vải Online — Kho Vải Thời Trang & May Mặc Cao Cấp';
 $activeNav = $activeNav ?? '';
 ?>
 <!DOCTYPE html>
@@ -21,6 +21,7 @@ $activeNav = $activeNav ?? '';
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
+    <script src="/frontend/public/assets/js/tab-session.js?v=<?= @filemtime(dirname(__DIR__, 4) . '/public/assets/js/tab-session.js') ?: 1 ?>"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -92,4 +93,4 @@ $activeNav = $activeNav ?? '';
         .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
     </style>
 </head>
-<body class="bg-background font-body-md text-on-background antialiased">
+<body class="bg-background font-body-md text-on-background antialiased min-h-screen flex flex-col">

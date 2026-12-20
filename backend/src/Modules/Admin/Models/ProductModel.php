@@ -10,11 +10,78 @@ require_once __DIR__ . '/../../../Config/database.php';
 class ProductModel
 {
     private PDO $db;
+    private string $projectRoot;
 
     public function __construct()
     {
         $this->db = Database::getConnection();
+        $this->projectRoot = dirname(__DIR__, 5);
         $this->ensureRichSeedData();
+        $this->ensureVoucherRuleColumns();
+    }
+
+    private function ensureVoucherRuleColumns(): void
+    {
+        try {
+            $cols = $this->db->query('SHOW COLUMNS FROM VOUCHER')->fetchAll(PDO::FETCH_COLUMN);
+            foreach ([
+                'DonToiThieu'     => 'DECIMAL(18,2) NOT NULL DEFAULT 0',
+                'GiamToiDa'       => 'DECIMAL(18,2) NOT NULL DEFAULT 0',
+                'GioiHanMoiKhach' => 'INT NOT NULL DEFAULT 1',
+                'ApDungLoaiDon'   => "VARCHAR(20) NOT NULL DEFAULT 'all'",
+                'ApDungSanPham'   => 'VARCHAR(255) NULL DEFAULT NULL',
+            ] as $col => $def) {
+                if (!in_array($col, $cols, true)) {
+                    $this->db->exec("ALTER TABLE VOUCHER ADD COLUMN {$col} {$def}");
+                }
+            }
+        } catch (Throwable $ignored) {}
+    }
+
+    /** Chuẩn hóa URL ảnh thật cho mẫu vải (khớp hoàn toàn với StorefrontModel). */
+    public function resolveFabricImage(array $row): string
+    {
+        $candidates = [
+            trim((string) ($row['HinhAnhMacro'] ?? '')),
+            trim((string) ($row['HinhAnh'] ?? '')),
+        ];
+
+        foreach ($candidates as $candidate) {
+            if ($candidate === '') {
+                continue;
+            }
+            if (preg_match('#^(https?://|data:image/)#i', $candidate)) {
+                return $candidate;
+            }
+            if (str_starts_with($candidate, '/') && is_file($this->projectRoot . $candidate)) {
+                return $candidate;
+            }
+            foreach ([
+                '/frontend/public/uploads/fabrics/' . ltrim($candidate, '/'),
+                '/hinhanh/' . ltrim($candidate, '/'),
+                '/frontend/public/assets/images/' . ltrim($candidate, '/'),
+                '/frontend/public/uploads/' . ltrim($candidate, '/'),
+            ] as $webPath) {
+                if (is_file($this->projectRoot . $webPath)) {
+                    return $webPath;
+                }
+            }
+        }
+
+        $haystack = mb_strtolower(
+            trim((string) (($row['NhomSP'] ?? '') . ' ' . ($row['TenSP'] ?? '') . ' ' . ($row['MauSac'] ?? ''))),
+            'UTF-8'
+        );
+        if (preg_match('/nhung|velvet|dạ|tweed|denim|gấm|brocade/u', $haystack)) {
+            return '/hinhanh/fabric-velvet.jpg';
+        }
+        if (preg_match('/lụa|lua|silk|satin|voan|chiffon|organza/u', $haystack)) {
+            return '/hinhanh/fabric-silk-gloss.jpg';
+        }
+        if (preg_match('/cotton|tencel|hàn|ai cập/u', $haystack)) {
+            return '/hinhanh/fabric-cotton-shimmer.jpg';
+        }
+        return '/hinhanh/fabric-cotton-beige.jpg';
     }
 
     /* =====================================================================
@@ -76,6 +143,15 @@ class ProductModel
                     ':trangThaiWeb'  => $f[10]
                 ]);
                 $maBienThe = (int) $this->db->lastInsertId();
+
+            // Đồng bộ cột HinhAnh (nếu có trong schema) để Storefront và Admin dùng chung ảnh
+            try {
+                $colsBt = $this->db->query('SHOW COLUMNS FROM BIEN_THE_SP')->fetchAll(PDO::FETCH_COLUMN);
+                if (in_array('HinhAnh', $colsBt, true)) {
+                    $this->db->prepare('UPDATE BIEN_THE_SP SET HinhAnh = :img WHERE MaBienThe = :id')
+                        ->execute([':img' => $hinhAnhMacro, ':id' => $maBienThe]);
+                }
+            } catch (Throwable $ignored) {}
                 $newBienTheMap[$f[2]] = $maBienThe;
 
                 $stmtBG->execute([':maBienThe' => $maBienThe, ':donGia' => $f[11]]);
@@ -221,21 +297,26 @@ class ProductModel
     public function getDashboardStats(): array
     {
         try {
-            // 1. Doanh thu & số đơn thực tế từ bảng PHIEU_BAN
-            $sqlOrders = "SELECT 
-                            COUNT(*) AS so_don_db,
-                            SUM(CASE WHEN TrangThaiERP = 'Sẵn sàng xuất' THEN 1 ELSE 0 END) AS don_san_sang,
-                            COALESCE(SUM(TongTien), 0) AS tong_tien_db
-                          FROM PHIEU_BAN";
-            $orderRow = $this->db->query($sqlOrders)->fetch() ?: [
-                'so_don_db'    => 0,
-                'don_san_sang' => 0,
-                'tong_tien_db' => 0
-            ];
-
-            $soDonDb = (int) $orderRow['so_don_db'];
-            $donSanSang = (int) $orderRow['don_san_sang'];
-            $tongTienDb = (float) $orderRow['tong_tien_db'];
+            // 1. Doanh thu & số đơn thực tế từ bảng DON_HANG_ONLINE (ưu tiên đơn hoàn tất)
+            $soDonDb = 0;
+            $donHoanTat = 0;
+            $donDangXuLy = 0;
+            $tongDoanhThuHoanTat = 0.0;
+            try {
+                $sqlOnline = "SELECT
+                                COUNT(*) AS tong_don,
+                                SUM(CASE WHEN TrangThai IN ('da_giao', 'hoan_tat') THEN 1 ELSE 0 END) AS don_hoan_tat,
+                                SUM(CASE WHEN TrangThai IN ('cho_thanh_toan', 'da_thanh_toan', 'dang_xu_ly', 'da_may_xong', 'dang_dong_goi', 'da_van_chuyen', 'dang_giao', 'cho_khach_xac_nhan') THEN 1 ELSE 0 END) AS don_dang_xu_ly,
+                                COALESCE(SUM(CASE WHEN TrangThai IN ('da_giao', 'hoan_tat') THEN TongThanhToan ELSE 0 END), 0) AS doanh_thu_hoan_tat
+                              FROM DON_HANG_ONLINE";
+                $onlineRow = $this->db->query($sqlOnline)->fetch() ?: [];
+                $soDonDb = (int) ($onlineRow['tong_don'] ?? 0);
+                $donHoanTat = (int) ($onlineRow['don_hoan_tat'] ?? 0);
+                $donDangXuLy = (int) ($onlineRow['don_dang_xu_ly'] ?? 0);
+                $tongDoanhThuHoanTat = (float) ($onlineRow['doanh_thu_hoan_tat'] ?? 0);
+            } catch (Throwable $ignored) {
+                // Nếu chưa có bảng DON_HANG_ONLINE thì giữ giá trị 0 an toàn
+            }
 
             // 2. Thống kê mẫu vải Web & tồn kho cảnh báo thực tế
             $sqlFabrics = "SELECT 
@@ -245,9 +326,8 @@ class ProductModel
                             SUM(CASE WHEN COALESCE(tk.TongTon, 0) < 20 THEN 1 ELSE 0 END) AS low_stock_db
                            FROM BIEN_THE_SP bt
                            LEFT JOIN (
-                               SELECT cv.MaBienThe, SUM(t.SoLuongTon) AS TongTon
+                               SELECT cv.MaBienThe, SUM(CASE WHEN cv.DoDaiConLai > 0 THEN cv.DoDaiConLai ELSE 0 END) AS TongTon
                                FROM CUON_VAI cv
-                               JOIN TON_KHO t ON cv.MaCuonVai = t.MaCuonVai
                                GROUP BY cv.MaBienThe
                            ) tk ON bt.MaBienThe = tk.MaBienThe
                            WHERE bt.TrangThaiWeb IS NULL OR bt.TrangThaiWeb != 'Chỉ đồng bộ ERP'";
@@ -265,12 +345,13 @@ class ProductModel
             $tyLeOnline = $totalWebDb > 0 ? round(($onlineWebDb / $totalWebDb) * 100, 1) : 0.0;
 
             return [
-                'doanh_thu_hom_nay'       => $tongTienDb,
-                'doanh_thu_formatted'     => number_format($tongTienDb, 0, ',', '.') . '₫',
-                'doanh_thu_thuc_db'       => $tongTienDb,
+                'doanh_thu_hom_nay'       => $tongDoanhThuHoanTat,
+                'doanh_thu_formatted'     => number_format($tongDoanhThuHoanTat, 0, ',', '.') . '₫',
+                'doanh_thu_thuc_db'       => $tongDoanhThuHoanTat,
                 'don_hang_moi'            => $soDonDb,
                 'don_hang_thuc_db'        => $soDonDb,
-                'don_cho_duyet'           => $donSanSang,
+                'don_hoan_tat'            => $donHoanTat,
+                'don_cho_duyet'           => $donDangXuLy,
                 'ton_kho_canh_bao'        => $lowStockDb,
                 'ton_kho_canh_bao_label'  => str_pad((string) $lowStockDb, 2, '0', STR_PAD_LEFT) . ' SKU',
                 'tong_mau_vai_online'     => $onlineWebDb,
@@ -296,6 +377,10 @@ class ProductModel
     public function getAllFabrics(): array
     {
         try {
+            try {
+                require_once __DIR__ . '/../../CartCheckout/Models/CheckoutModel.php';
+                (new \App\Modules\CartCheckout\Models\CheckoutModel())->releaseExpiredUnpaidOrders(15);
+            } catch (Throwable $ignored) {}
             $sql = "SELECT 
                         bt.MaBienThe,
                         bt.MaSP,
@@ -315,12 +400,11 @@ class ProductModel
                         COALESCE(bg.DonGia, 0) AS DonGia,
                         COALESCE(SUM(cv.DoDaiBanDau), 0) AS DoDaiBanDau,
                         COALESCE(SUM(cv.DoDaiConLai), 0) AS DoDaiConLai,
-                        COALESCE(SUM(tk.SoLuongTon), 0) AS SoLuongTon
+                        COALESCE(SUM(cv.DoDaiConLai), 0) AS SoLuongTon
                     FROM BIEN_THE_SP bt
                     INNER JOIN SAN_PHAM sp ON bt.MaSP = sp.MaSP
                     LEFT JOIN BANG_GIA bg ON bt.MaBienThe = bg.MaBienThe AND bg.LoaiKhach = 'Bán lẻ Web'
                     LEFT JOIN CUON_VAI cv ON bt.MaBienThe = cv.MaBienThe
-                    LEFT JOIN TON_KHO tk ON cv.MaCuonVai = tk.MaCuonVai
                     WHERE bt.TrangThaiWeb IS NULL OR bt.TrangThaiWeb != 'Chỉ đồng bộ ERP'
                     GROUP BY 
                         bt.MaBienThe, bt.MaSP, sp.TenSP, sp.NhomSP, bt.DonViTinh,
@@ -330,7 +414,12 @@ class ProductModel
                     ORDER BY bt.MaBienThe ASC";
 
             $stmt = $this->db->query($sql);
-            return $stmt->fetchAll();
+            $rows = $stmt->fetchAll();
+            foreach ($rows as &$r) {
+                $r['ImageUrl'] = $this->resolveFabricImage($r);
+            }
+            unset($r);
+            return $rows;
         } catch (PDOException $e) {
             throw new RuntimeException('Lỗi khi lấy danh sách mẫu vải: ' . $e->getMessage(), 0, $e);
         }
@@ -362,12 +451,11 @@ class ProductModel
                         bt.HinhAnhMacro,
                         bt.TrangThaiWeb,
                         COALESCE(bg.DonGia, 0) AS DonGia,
-                        COALESCE(SUM(tk.SoLuongTon), 0) AS SoLuongTon
+                        COALESCE(SUM(cv.DoDaiConLai), 0) AS SoLuongTon
                     FROM BIEN_THE_SP bt
                     INNER JOIN SAN_PHAM sp ON bt.MaSP = sp.MaSP
                     LEFT JOIN BANG_GIA bg ON bt.MaBienThe = bg.MaBienThe AND bg.LoaiKhach = 'Bán lẻ Web'
                     LEFT JOIN CUON_VAI cv ON bt.MaBienThe = cv.MaBienThe
-                    LEFT JOIN TON_KHO tk ON cv.MaCuonVai = tk.MaCuonVai
                     WHERE bt.MaBienThe = :maBienThe
                     GROUP BY 
                         bt.MaBienThe, bt.MaSP, sp.TenSP, sp.NhomSP, bt.DonViTinh,
@@ -379,7 +467,11 @@ class ProductModel
             $stmt->execute([':maBienThe' => $maBienThe]);
             $row = $stmt->fetch();
 
-            return $row !== false ? $row : null;
+            if ($row !== false) {
+                $row['ImageUrl'] = $this->resolveFabricImage($row);
+                return $row;
+            }
+            return null;
         } catch (PDOException $e) {
             throw new RuntimeException('Lỗi khi lấy thông tin mẫu vải: ' . $e->getMessage(), 0, $e);
         }
@@ -461,6 +553,15 @@ class ProductModel
                 ':trangThaiWeb'  => $trangThaiWeb
             ]);
             $maBienThe = (int) $this->db->lastInsertId();
+
+            // Đồng bộ cột HinhAnh (nếu có trong schema) để Storefront và Admin dùng chung ảnh
+            try {
+                $colsBt = $this->db->query('SHOW COLUMNS FROM BIEN_THE_SP')->fetchAll(PDO::FETCH_COLUMN);
+                if (in_array('HinhAnh', $colsBt, true)) {
+                    $this->db->prepare('UPDATE BIEN_THE_SP SET HinhAnh = :img WHERE MaBienThe = :id')
+                        ->execute([':img' => $hinhAnhMacro, ':id' => $maBienThe]);
+                }
+            } catch (Throwable $ignored) {}
 
             $stmtBG = $this->db->prepare(
                 "INSERT INTO BANG_GIA (MaBienThe, LoaiKhach, DonGia)
@@ -575,6 +676,15 @@ class ProductModel
                 ':trangThaiWeb' => $trangThaiWeb,
                 ':maBienThe'    => $maBienThe
             ]);
+
+            // Đồng bộ cột HinhAnh (nếu tồn tại)
+            try {
+                $colsBt = $this->db->query('SHOW COLUMNS FROM BIEN_THE_SP')->fetchAll(PDO::FETCH_COLUMN);
+                if (in_array('HinhAnh', $colsBt, true)) {
+                    $this->db->prepare('UPDATE BIEN_THE_SP SET HinhAnh = :img WHERE MaBienThe = :id')
+                        ->execute([':img' => $hinhAnhMacro, ':id' => $maBienThe]);
+                }
+            } catch (Throwable $ignored) {}
 
             $stmtCheckBG = $this->db->prepare(
                 "SELECT MaBangGia FROM BANG_GIA WHERE MaBienThe = :maBienThe AND LoaiKhach = 'Bán lẻ Web' LIMIT 1"
@@ -840,16 +950,25 @@ class ProductModel
                         LoaiGiam,
                         GioiHanLuot,
                         SoLuotDaDung,
-                        TrangThai
+                        TrangThai,
+                        COALESCE(DonToiThieu, 0) AS DonToiThieu,
+                        COALESCE(GiamToiDa, 0) AS GiamToiDa,
+                        COALESCE(GioiHanMoiKhach, 1) AS GioiHanMoiKhach,
+                        COALESCE(ApDungLoaiDon, 'all') AS ApDungLoaiDon,
+                        COALESCE(ApDungSanPham, '') AS ApDungSanPham
                     FROM VOUCHER
-                    ORDER BY MaVoucher ASC";
+                    ORDER BY MaVoucher DESC";
             $stmt = $this->db->query($sql);
             $vouchers = $stmt->fetchAll();
 
+            $today = date('Y-m-d');
             foreach ($vouchers as &$voucher) {
                 $gioiHan = max(1, (int) $voucher['GioiHanLuot']);
                 $daDung = (int) $voucher['SoLuotDaDung'];
                 $voucher['PhanTramDaDung'] = min(100, round(($daDung / $gioiHan) * 100, 1));
+                $expiry = trim((string) ($voucher['HanSuDung'] ?? ''));
+                $voucher['IsExpired'] = ($expiry !== '' && $expiry < $today);
+                $voucher['IsDepleted'] = ($daDung >= $gioiHan);
             }
             unset($voucher);
 
@@ -860,21 +979,33 @@ class ProductModel
     }
 
     /**
-     * Tạo mã giảm giá (Voucher) mới có chọn hạn dùng tùy chỉnh
+     * Tạo mã giảm giá (Voucher) mới với đầy đủ điều kiện chặt chẽ
      *
      * @param array<string, mixed> $data
      * @return int MaVoucher vừa tạo
      */
     public function createVoucher(array $data): int
     {
-        $maCode = strtoupper(trim((string) ($data['ma_code'] ?? '')));
+        $maCode = strtoupper(preg_replace('/\s+/', '', trim((string) ($data['ma_code'] ?? ''))) ?? '');
         $giaTri = (float) ($data['gia_tri'] ?? 0);
         $loaiGiam = trim((string) ($data['loai_giam'] ?? '%'));
         $gioiHanLuot = max(1, (int) ($data['gioi_han_luot'] ?? 100));
         $hanSuDung = !empty($data['han_su_dung']) ? trim((string) $data['han_su_dung']) : null;
+        $donToiThieu = max(0.0, (float) ($data['don_toi_thieu'] ?? 0));
+        $giamToiDa = max(0.0, (float) ($data['giam_toi_da'] ?? 0));
+        $gioiHanMoiKhach = max(1, (int) ($data['gioi_han_moi_khach'] ?? 1));
+        $apDungLoaiDon = trim((string) ($data['ap_dung_loai_don'] ?? 'all'));
+        if (!in_array($apDungLoaiDon, ['all', 'mua_vai', 'dat_may'], true)) {
+            $apDungLoaiDon = 'all';
+        }
+        $apDungSanPham = trim((string) ($data['ap_dung_san_pham'] ?? ''));
+        if (strtolower($apDungSanPham) === 'all') {
+            $apDungSanPham = '';
+        }
+        $apDungSanPham = mb_substr($apDungSanPham, 0, 255);
 
-        if ($maCode === '') {
-            throw new InvalidArgumentException('Mã Code Voucher không được để trống.');
+        if ($maCode === '' || !preg_match('/^[A-Z0-9_-]{3,32}$/', $maCode)) {
+            throw new InvalidArgumentException('Mã Code Voucher phải từ 3–32 ký tự chữ in hoa, số hoặc gạch ngang/dưới.');
         }
         if ($giaTri <= 0) {
             throw new InvalidArgumentException('Mức giảm giá phải lớn hơn 0.');
@@ -883,50 +1014,113 @@ class ProductModel
         if (!in_array($loaiGiam, ['%', 'VNĐ'], true)) {
             $loaiGiam = $giaTri > 100 ? 'VNĐ' : '%';
         }
+        if ($loaiGiam === '%' && $giaTri > 90) {
+            throw new InvalidArgumentException('Mức giảm theo phần trăm không được vượt quá 90%.');
+        }
+        if ($loaiGiam !== '%') {
+            $giamToiDa = 0.0;
+        }
 
         if (!empty($data['ten_chuong_trinh'])) {
             $tenChuongTrinh = trim((string) $data['ten_chuong_trinh']);
         } else {
             $tenChuongTrinh = $loaiGiam === '%'
-                ? sprintf('Giảm %s%% cho đơn hàng vải', rtrim(rtrim(number_format($giaTri, 2, '.', ''), '0'), '.'))
+                ? sprintf('Giảm %s%% đơn hàng Tiệm Vải Online', rtrim(rtrim(number_format($giaTri, 2, '.', ''), '0'), '.'))
                 : sprintf('Giảm trực tiếp %s₫', number_format($giaTri, 0, ',', '.'));
         }
 
         if (!empty($data['mo_ta_dieu_kien'])) {
             $moTaDieuKien = trim((string) $data['mo_ta_dieu_kien']);
         } else {
+            $parts = [];
+            if ($donToiThieu > 0) {
+                $parts[] = 'Đơn từ ' . number_format($donToiThieu, 0, ',', '.') . '₫';
+            }
+            if ($loaiGiam === '%' && $giamToiDa > 0) {
+                $parts[] = 'Giảm tối đa ' . number_format($giamToiDa, 0, ',', '.') . '₫';
+            }
+            $parts[] = 'Tối đa ' . $gioiHanMoiKhach . ' lần/khách';
+            if ($apDungLoaiDon === 'mua_vai') {
+                $parts[] = 'Chỉ đơn Mua vải';
+            } elseif ($apDungLoaiDon === 'dat_may') {
+                $parts[] = 'Chỉ đơn Đặt may';
+            }
+            if ($apDungSanPham !== '') {
+                $parts[] = 'Áp dụng SP: ' . $apDungSanPham;
+            }
             if ($hanSuDung !== null && $hanSuDung !== '') {
-                $hanFormatted = date('d/m/Y', strtotime($hanSuDung));
-                $moTaDieuKien = sprintf('Hạn dùng: Đến %s • Áp dụng toàn bộ mẫu vải Web', $hanFormatted);
+                $parts[] = 'HSD ' . date('d/m/Y', strtotime($hanSuDung));
             } else {
-                $moTaDieuKien = 'Hạn dùng: Không giới hạn • Áp dụng toàn bộ mẫu vải Web';
                 $hanSuDung = null;
             }
+            $moTaDieuKien = implode(' • ', $parts);
         }
 
         try {
             $sql = "INSERT INTO VOUCHER (
                         GiaTriVoucher, HanSuDung, MaCode, TenChuongTrinh,
-                        MoTaDieuKien, LoaiGiam, GioiHanLuot, SoLuotDaDung, TrangThai
+                        MoTaDieuKien, LoaiGiam, GioiHanLuot, SoLuotDaDung, TrangThai,
+                        DonToiThieu, GiamToiDa, GioiHanMoiKhach, ApDungLoaiDon, ApDungSanPham
                     ) VALUES (
                         :giaTri, :hanSuDung, :maCode, :tenChuongTrinh,
-                        :moTaDieuKien, :loaiGiam, :gioiHanLuot, 0, 1
+                        :moTaDieuKien, :loaiGiam, :gioiHanLuot, 0, 1,
+                        :donToiThieu, :giamToiDa, :gioiHanMoiKhach, :apDungLoaiDon, :apDungSanPham
                     )";
             $stmt = $this->db->prepare($sql);
             $stmt->execute([
-                ':giaTri'         => $giaTri,
-                ':hanSuDung'      => $hanSuDung,
-                ':maCode'         => $maCode,
-                ':tenChuongTrinh' => $tenChuongTrinh,
-                ':moTaDieuKien'   => $moTaDieuKien,
-                ':loaiGiam'       => $loaiGiam,
-                ':gioiHanLuot'    => $gioiHanLuot
+                ':giaTri'          => $giaTri,
+                ':hanSuDung'       => $hanSuDung,
+                ':maCode'          => $maCode,
+                ':tenChuongTrinh'  => $tenChuongTrinh,
+                ':moTaDieuKien'    => $moTaDieuKien,
+                ':loaiGiam'        => $loaiGiam,
+                ':gioiHanLuot'     => $gioiHanLuot,
+                ':donToiThieu'     => $donToiThieu,
+                ':giamToiDa'       => $giamToiDa,
+                ':gioiHanMoiKhach' => $gioiHanMoiKhach,
+                ':apDungLoaiDon'   => $apDungLoaiDon,
+                ':apDungSanPham'   => $apDungSanPham !== '' ? $apDungSanPham : null,
             ]);
 
             return (int) $this->db->lastInsertId();
         } catch (PDOException $e) {
             throw new RuntimeException('Không thể tạo mã Voucher mới (Mã có thể đã tồn tại): ' . $e->getMessage(), 0, $e);
         }
+    }
+
+    /** Bật/Tắt trạng thái hoạt động của một mã Voucher. */
+    public function toggleVoucher(int $maVoucher): int
+    {
+        if ($maVoucher <= 0) {
+            throw new InvalidArgumentException('Mã Voucher không hợp lệ.');
+        }
+        $stmt = $this->db->prepare('SELECT TrangThai FROM VOUCHER WHERE MaVoucher = :id LIMIT 1');
+        $stmt->execute([':id' => $maVoucher]);
+        $current = $stmt->fetchColumn();
+        if ($current === false) {
+            throw new InvalidArgumentException('Không tìm thấy mã Voucher.');
+        }
+        $next = ((int) $current === 1) ? 0 : 1;
+        $this->db->prepare('UPDATE VOUCHER SET TrangThai = :next WHERE MaVoucher = :id')
+            ->execute([':next' => $next, ':id' => $maVoucher]);
+        return $next;
+    }
+
+    /** Xóa mã Voucher khỏi hệ thống. */
+    public function deleteVoucher(int $maVoucher): bool
+    {
+        if ($maVoucher <= 0) {
+            throw new InvalidArgumentException('Mã Voucher không hợp lệ.');
+        }
+        try {
+            $this->db->prepare('DELETE FROM LICH_SU_VOUCHER WHERE MaVoucher = :id')->execute([':id' => $maVoucher]);
+        } catch (Throwable $ignored) {}
+        $stmt = $this->db->prepare('DELETE FROM VOUCHER WHERE MaVoucher = :id');
+        $stmt->execute([':id' => $maVoucher]);
+        if ($stmt->rowCount() === 0) {
+            throw new InvalidArgumentException('Không tìm thấy mã Voucher để xóa.');
+        }
+        return true;
     }
 
     /* =====================================================================
@@ -998,7 +1192,7 @@ class ProductModel
                         dg.TrangThaiDuyet,
                         dg.IsGhim,
                         dg.SoAnhDinhKem,
-                        COALESCE(sp.TenSP, 'Sản phẩm vải Aura') AS TenSP,
+                        COALESCE(sp.TenSP, 'Sản phẩm Tiệm Vải Online') AS TenSP,
                         bt.MaSKU
                     FROM DANH_GIA_KHACH_HANG dg
                     INNER JOIN KHACH_HANG kh ON dg.MaKH = kh.MaKH
@@ -1008,7 +1202,12 @@ class ProductModel
                     ORDER BY dg.IsGhim DESC, dg.MaDanhGia ASC";
 
             $stmt = $this->db->query($sql);
-            return $stmt->fetchAll();
+            $rows = $stmt->fetchAll();
+            foreach ($rows as &$r) {
+                $r['ImageUrl'] = $this->resolveFabricImage($r);
+            }
+            unset($r);
+            return $rows;
         } catch (PDOException $e) {
             throw new RuntimeException('Lỗi khi lấy danh sách đánh giá: ' . $e->getMessage(), 0, $e);
         }
@@ -1098,6 +1297,650 @@ class ProductModel
             return 'Vải Cotton';
         }
         return 'Vải Thiết Kế Cao Cấp';
+    }
+
+    /* =====================================================================
+       BÁO CÁO DOANH THU & QUẢN LÝ ĐƠN HÀNG ĐÃ HOÀN TẤT (TỪ DON_HANG_ONLINE)
+       ===================================================================== */
+
+    /**
+     * Tổng hợp báo cáo doanh thu, thống kê chi tiết và danh sách đơn hàng theo bộ lọc.
+     * Mặc định lọc các đơn đã hoàn tất (da_giao / hoan_tat) để phục vụ thống kê doanh thu.
+     *
+     * @param array<string, mixed> $filters
+     * @return array<string, mixed>
+     */
+    public function getRevenueReport(array $filters = []): array
+    {
+        $summary = [
+            'total_orders'     => 0,
+            'gross_revenue'    => 0.0,
+            'total_discount'   => 0.0,
+            'total_voucher'    => 0.0,
+            'total_shipping'   => 0.0,
+            'net_revenue'      => 0.0,
+            'total_meters'     => 0.0,
+            'fabric_orders'    => 0,
+            'tailoring_orders' => 0,
+            'vietqr_revenue'   => 0.0,
+            'cod_revenue'      => 0.0,
+            'avg_order_value'  => 0.0,
+            'commission_total' => 0.0,
+        ];
+
+        $emptyResult = [
+            'summary' => $summary,
+            'by_date' => [],
+            'orders'  => [],
+        ];
+
+        try {
+            require_once __DIR__ . '/../../CartCheckout/Models/CheckoutModel.php';
+            (new \App\Modules\CartCheckout\Models\CheckoutModel())->syncMissingInvoices();
+            $columns = $this->db->query('SHOW COLUMNS FROM DON_HANG_ONLINE')->fetchAll(PDO::FETCH_COLUMN);
+        } catch (Throwable $ignored) {
+            return $emptyResult;
+        }
+
+        $hasLoaiDon = in_array('LoaiDon', $columns, true);
+        $hasCompletedAt = in_array('NgayGiaoThanhCong', $columns, true);
+        $hasConfirmedBy = in_array('XacNhanGiaoBoi', $columns, true);
+        $hasSoHoaDon = in_array('SoHoaDon', $columns, true);
+        $hasNgayXuatHD = in_array('NgayXuatHoaDon', $columns, true);
+        $hasDeliveryEstText = in_array('NgayGiaoDuKienText', $columns, true);
+
+        $where = ['1 = 1'];
+        $params = [];
+
+        // 1. Lọc theo nhóm trạng thái (mặc định: completed = đơn đã hoàn tất)
+        $statusFilter = trim((string) ($filters['order_status'] ?? 'completed'));
+        if ($statusFilter === '' || $statusFilter === 'ready') {
+            $statusFilter = 'completed';
+        }
+
+        if ($statusFilter === 'completed') {
+            $where[] = "dh.TrangThai IN ('da_giao', 'hoan_tat')";
+        } elseif ($statusFilter === 'paid_all') {
+            $where[] = "dh.TrangThai IN ('da_thanh_toan', 'da_may_xong', 'dang_dong_goi', 'da_van_chuyen', 'dang_giao', 'cho_khach_xac_nhan', 'da_giao', 'hoan_tat')";
+        } elseif ($statusFilter === 'cancelled') {
+            $where[] = "dh.TrangThai = 'da_huy'";
+        } elseif ($statusFilter === 'voucher_only') {
+            $where[] = "dh.TrangThai IN ('da_giao', 'hoan_tat') AND COALESCE(dh.Voucher, 0) > 0";
+        }
+
+        // 2. Lọc theo khoảng thời gian (ưu tiên ngày hoàn tất cho đơn hoàn tất, fallback ngày tạo)
+        $dateExpr = $hasCompletedAt ? 'DATE(COALESCE(dh.NgayGiaoThanhCong, dh.NgayTao))' : 'DATE(dh.NgayTao)';
+        $range = trim((string) ($filters['range'] ?? 'all'));
+        $fromDate = trim((string) ($filters['from_date'] ?? ''));
+        $toDate = trim((string) ($filters['to_date'] ?? ''));
+
+        if ($range === 'today') {
+            $fromDate = date('Y-m-d');
+            $toDate = date('Y-m-d');
+        } elseif ($range === '7days') {
+            $fromDate = date('Y-m-d', strtotime('-6 days'));
+            $toDate = date('Y-m-d');
+        } elseif ($range === '30days') {
+            $fromDate = date('Y-m-d', strtotime('-29 days'));
+            $toDate = date('Y-m-d');
+        } elseif ($range === 'month') {
+            $fromDate = date('Y-m-01');
+            $toDate = date('Y-m-d');
+        }
+
+        if ($fromDate !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fromDate)) {
+            $where[] = "{$dateExpr} >= :from_date";
+            $params[':from_date'] = $fromDate;
+        }
+        if ($toDate !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $toDate)) {
+            $where[] = "{$dateExpr} <= :to_date";
+            $params[':to_date'] = $toDate;
+        }
+
+        // 3. Lọc loại đơn (mua_vai / dat_may)
+        $orderType = trim((string) ($filters['order_type'] ?? 'all'));
+        if ($hasLoaiDon && in_array($orderType, ['mua_vai', 'dat_may'], true)) {
+            $where[] = "COALESCE(dh.LoaiDon, 'mua_vai') = :order_type";
+            $params[':order_type'] = $orderType;
+        }
+
+        // 4. Lọc phương thức thanh toán (vietqr / cod)
+        $paymentMethod = trim((string) ($filters['payment_method'] ?? 'all'));
+        if (in_array($paymentMethod, ['vietqr', 'cod'], true)) {
+            $where[] = "LOWER(dh.PhuongThucThanhToan) = :payment_method";
+            $params[':payment_method'] = $paymentMethod;
+        }
+
+        // 5. Tìm kiếm nhanh theo mã đơn / tên khách / SĐT
+        $q = trim((string) ($filters['q'] ?? ''));
+        if ($q !== '') {
+            $like = '%' . $q . '%';
+            $where[] = "(dh.MaDon LIKE :q1 OR dh.TenKH LIKE :q2 OR dh.SDT LIKE :q3)";
+            $params[':q1'] = $like;
+            $params[':q2'] = $like;
+            $params[':q3'] = $like;
+        }
+
+        $loaiDonSelect = $hasLoaiDon ? "COALESCE(dh.LoaiDon, 'mua_vai') AS LoaiDon" : "'mua_vai' AS LoaiDon";
+        $completedAtSelect = $hasCompletedAt ? "dh.NgayGiaoThanhCong" : "NULL AS NgayGiaoThanhCong";
+        $confirmedBySelect = $hasConfirmedBy ? "dh.XacNhanGiaoBoi" : "NULL AS XacNhanGiaoBoi";
+        $soHoaDonSelect = $hasSoHoaDon ? "dh.SoHoaDon" : "NULL AS SoHoaDon";
+        $ngayXuatSelect = $hasNgayXuatHD ? "dh.NgayXuatHoaDon" : "NULL AS NgayXuatHoaDon";
+        $deliveryEstSelect = $hasDeliveryEstText ? "dh.NgayGiaoDuKienText" : "NULL AS NgayGiaoDuKienText";
+
+        $sql = "
+            SELECT
+                dh.MaDon,
+                dh.TenKH,
+                dh.SDT,
+                dh.Email,
+                dh.DiaChi,
+                dh.GhiChu,
+                dh.TongTienHang,
+                dh.ChietKhau,
+                dh.Voucher,
+                dh.MaCodeVoucher,
+                dh.PhiVanChuyen,
+                dh.MaVanChuyen,
+                dh.TongThanhToan,
+                dh.PhuongThucThanhToan,
+                dh.TrangThai,
+                dh.NgayTao,
+                {$loaiDonSelect},
+                {$completedAtSelect},
+                {$confirmedBySelect},
+                {$soHoaDonSelect},
+                {$ngayXuatSelect},
+                {$deliveryEstSelect}
+            FROM DON_HANG_ONLINE dh
+            WHERE " . implode(' AND ', $where) . "
+            ORDER BY COALESCE(" . ($hasCompletedAt ? 'dh.NgayGiaoThanhCong' : 'dh.NgayTao') . ", dh.NgayTao) DESC, dh.MaDon DESC
+            LIMIT 500
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $orders = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        if ($orders === []) {
+            return $emptyResult;
+        }
+
+        // Lấy chi tiết dòng hàng cho tất cả đơn khớp trong 1 truy vấn
+        $codes = array_column($orders, 'MaDon');
+        $placeholders = implode(',', array_fill(0, count($codes), '?'));
+        $itemsByOrder = [];
+        try {
+            $itemStmt = $this->db->prepare("SELECT * FROM CT_DON_HANG_ONLINE WHERE MaDon IN ({$placeholders}) ORDER BY MaCT ASC");
+            $itemStmt->execute($codes);
+            foreach ($itemStmt->fetchAll(PDO::FETCH_ASSOC) as $item) {
+                $itemsByOrder[(string) $item['MaDon']][] = $item;
+            }
+        } catch (Throwable $ignored) {
+            $itemsByOrder = [];
+        }
+
+        // Tính tổng hoa hồng Affiliate thực tế đã ghi nhận cho các đơn này
+        $commissionByOrder = [];
+        try {
+            $commStmt = $this->db->prepare("
+                SELECT MaDonHangCode, SUM(SoTien) AS TongHoaHong
+                FROM LICH_SU_HOA_HONG
+                WHERE MaDonHangCode IN ({$placeholders}) AND SoTien > 0
+                GROUP BY MaDonHangCode
+            ");
+            $commStmt->execute($codes);
+            foreach ($commStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $commissionByOrder[(string) $row['MaDonHangCode']] = (float) $row['TongHoaHong'];
+            }
+        } catch (Throwable $ignored) {
+            $commissionByOrder = [];
+        }
+
+        $dailyMap = [];
+
+        foreach ($orders as &$order) {
+            $code = (string) $order['MaDon'];
+            $items = $itemsByOrder[$code] ?? [];
+            $orderMeters = 0.0;
+            $itemParts = [];
+            foreach ($items as $it) {
+                $isLabor = (($it['LoaiHang'] ?? 'vai') === 'cong_may');
+                if (!$isLabor) {
+                    $orderMeters += (float) ($it['SoMet'] ?? 0);
+                }
+                $qty = $isLabor ? (float) ($it['SoLuong'] ?? $it['SoMet'] ?? 1) : (float) ($it['SoMet'] ?? 0);
+                $unit = (string) ($it['DonViTinh'] ?? ($isLabor ? 'bộ' : 'm'));
+                $itemParts[] = trim((string) ($it['TenSP'] ?? 'Vải')) . ' (' . rtrim(rtrim(number_format($qty, 1, '.', ''), '0'), '.') . ' ' . $unit . ')';
+            }
+
+            $gross = (float) ($order['TongTienHang'] ?? 0);
+            $disc = (float) ($order['ChietKhau'] ?? 0);
+            $vouch = (float) ($order['Voucher'] ?? 0);
+            $ship = (float) ($order['PhiVanChuyen'] ?? 0);
+            $net = (float) ($order['TongThanhToan'] ?? 0);
+            $comm = (float) ($commissionByOrder[$code] ?? 0);
+            $isTailoring = (($order['LoaiDon'] ?? 'mua_vai') === 'dat_may');
+            $isCod = strtolower((string) ($order['PhuongThucThanhToan'] ?? '')) === 'cod';
+
+            $order['items'] = $items;
+            $order['TongMetVai'] = round($orderMeters, 2);
+            $order['TomTatSanPham'] = implode('; ', $itemParts);
+            $order['HoaHongAffiliate'] = round($comm, 2);
+            $order['TongTienHang'] = $gross;
+            $order['ChietKhau'] = $disc;
+            $order['Voucher'] = $vouch;
+            $order['PhiVanChuyen'] = $ship;
+            $order['TongThanhToan'] = $net;
+
+            $summary['total_orders']++;
+            $summary['gross_revenue'] += $gross;
+            $summary['total_discount'] += $disc;
+            $summary['total_voucher'] += $vouch;
+            $summary['total_shipping'] += $ship;
+            $summary['net_revenue'] += $net;
+            $summary['total_meters'] += $orderMeters;
+            $summary['commission_total'] += $comm;
+            if ($isTailoring) {
+                $summary['tailoring_orders']++;
+            } else {
+                $summary['fabric_orders']++;
+            }
+            if ($isCod) {
+                $summary['cod_revenue'] += $net;
+            } else {
+                $summary['vietqr_revenue'] += $net;
+            }
+
+            $dayRaw = (string) ($order['NgayGiaoThanhCong'] ?: $order['NgayTao']);
+            $dayKey = $dayRaw !== '' ? substr($dayRaw, 0, 10) : date('Y-m-d');
+            if (!isset($dailyMap[$dayKey])) {
+                $dailyMap[$dayKey] = ['date' => $dayKey, 'orders' => 0, 'revenue' => 0.0, 'meters' => 0.0];
+            }
+            $dailyMap[$dayKey]['orders']++;
+            $dailyMap[$dayKey]['revenue'] += $net;
+            $dailyMap[$dayKey]['meters'] += $orderMeters;
+        }
+        unset($order);
+
+        $summary['total_meters'] = round($summary['total_meters'], 1);
+        $summary['avg_order_value'] = $summary['total_orders'] > 0
+            ? round($summary['net_revenue'] / $summary['total_orders'], 0)
+            : 0.0;
+
+        ksort($dailyMap);
+        $byDate = array_slice(array_values($dailyMap), -14);
+
+        return [
+            'summary' => $summary,
+            'by_date' => $byDate,
+            'orders'  => $orders,
+        ];
+    }
+
+    /**
+     * Thống kê tổng hợp Tài chính cửa hàng, Hiệu suất Thợ may (Hoa hồng + Tiền công may + Rút tiền)
+     * và Top mẫu vải bán chạy từ dữ liệu thật trong CSDL.
+     *
+     * @return array<string, mixed>
+     */
+    public function getBusinessAnalytics(): array
+    {
+        try {
+            require_once __DIR__ . '/../../CartCheckout/Models/CheckoutModel.php';
+            $cm = new \App\Modules\CartCheckout\Models\CheckoutModel();
+            $cm->syncMissingInvoices();
+            $cm->syncPendingTailorPayouts();
+        } catch (Throwable $ignored) {}
+
+        $financial = [
+            'completed_orders'         => 0,
+            'completed_revenue'        => 0.0,
+            'gross_collected_gmv'      => 0.0,
+            'goods_revenue'            => 0.0,
+            'fabric_sales_revenue'     => 0.0,
+            'tailoring_labor_revenue'  => 0.0,
+            'total_voucher_discount'   => 0.0,
+            'total_wholesale_discount' => 0.0,
+            'avg_order_value'          => 0.0,
+            'shipping_collected'       => 0.0,
+            'total_carrier_fee'        => 0.0,
+            'return_shipping_cost'     => 0.0,
+            'wholesale_shipping_subsidy' => 0.0,
+            'net_shipping_cost'        => 0.0,
+            'cod_collected_by_carriers'=> 0.0,
+            'carrier_net_settlement'   => 0.0,
+            'total_affiliate_earned'   => 0.0,
+            'total_tailoring_earned'   => 0.0,
+            'completed_tailor_payout'  => 0.0,
+            'total_withdrawn_bank'     => 0.0,
+            'total_withdrawn_voucher'  => 0.0,
+            'pending_withdrawals_sum'  => 0.0,
+            'wallet_liability'         => 0.0,
+            'shop_net_retained'        => 0.0,
+            'total_cancelled_orders'   => 0,
+            'total_cancelled_amount'   => 0.0,
+            'total_refunded_amount'    => 0.0,
+            'total_refunded_bank'      => 0.0,
+            'total_refunded_voucher'   => 0.0,
+            'total_refunded_count'     => 0,
+            'cancel_refund_count'      => 0,
+            'cancel_refund_amount'     => 0.0,
+            'return_refund_count'      => 0,
+            'return_refund_amount'     => 0.0,
+            'pending_refund_count'     => 0,
+            'pending_refund_amount'    => 0.0,
+            'exchanged_count'          => 0,
+            'refund_rate_pct'          => 0.0,
+            'voucher_retention_pct'    => 0.0,
+            'short_term_payable'       => 0.0,
+            'total_customers'          => 0,
+            'total_tailors'            => 0,
+            'approved_lookbooks'       => 0,
+        ];
+        $tailors = [];
+        $topFabrics = [];
+        $recentRefunds = [];
+        $carriers = [];
+
+        try {
+            // 1. Doanh thu đơn hoàn tất + Đối soát Cước ĐVVC & Trợ giá ship đơn sỉ
+            $revRow = $this->db->query(
+                "SELECT COUNT(*) AS cnt,
+                        COALESCE(SUM(TongThanhToan), 0) AS net_rev,
+                        COALESCE(SUM(Voucher), 0) AS voucher_disc,
+                        COALESCE(SUM(ChietKhau), 0) AS wholesale_disc,
+                        COALESCE(SUM(PhiVanChuyen), 0) AS ship_sum,
+                        COALESCE(SUM(COALESCE(NULLIF(CuocDVVC, 0), PhiVanChuyen)), 0) AS carrier_fee_sum,
+                        COALESCE(SUM(COALESCE(PhiShipHoan, 0)), 0) AS done_return_ship_sum,
+                        COALESCE(SUM(COALESCE(TroGiaShipShop, 0)), 0) AS subsidy_sum,
+                        COALESCE(SUM(CASE WHEN LOWER(COALESCE(PhuongThucThanhToan, '')) = 'cod' THEN TongThanhToan ELSE 0 END), 0) AS cod_sum
+                   FROM DON_HANG_ONLINE
+                  WHERE TrangThai IN ('da_giao', 'hoan_tat')"
+            )->fetch(PDO::FETCH_ASSOC) ?: [];
+
+            // Phí ship phát sinh từ đơn Trả hàng / Hủy sau khi đã bàn giao ĐVVC (Shop chịu cước đi + cước hoàn)
+            $retShipRow = $this->db->query(
+                "SELECT COALESCE(SUM(COALESCE(CuocDVVC, 0) + COALESCE(PhiShipHoan, 0)), 0) AS lost_ship
+                   FROM DON_HANG_ONLINE
+                  WHERE TrangThai IN ('da_hoan_tien', 'da_huy')
+                    AND DonViVanChuyen IS NOT NULL AND TRIM(DonViVanChuyen) <> ''"
+            )->fetch(PDO::FETCH_ASSOC) ?: [];
+            $lostReturnShip = (float) ($retShipRow['lost_ship'] ?? 0) + (float) ($revRow['done_return_ship_sum'] ?? 0);
+
+            $financial['completed_orders']           = (int) ($revRow['cnt'] ?? 0);
+            $financial['completed_revenue']          = (float) ($revRow['net_rev'] ?? 0);
+            $financial['total_voucher_discount']     = (float) ($revRow['voucher_disc'] ?? 0);
+            $financial['total_wholesale_discount']   = (float) ($revRow['wholesale_disc'] ?? 0);
+            $financial['avg_order_value']            = $financial['completed_orders'] > 0
+                ? round($financial['completed_revenue'] / $financial['completed_orders'], 0)
+                : 0.0;
+            $financial['shipping_collected']         = (float) ($revRow['ship_sum'] ?? 0);
+            $financial['goods_revenue']              = max(0.0, round($financial['completed_revenue'] - $financial['shipping_collected'], 2));
+            $financial['return_shipping_cost']       = round($lostReturnShip, 2);
+            $financial['total_carrier_fee']          = round((float) ($revRow['carrier_fee_sum'] ?? 0) + $lostReturnShip, 2);
+            $financial['wholesale_shipping_subsidy'] = (float) ($revRow['subsidy_sum'] ?? 0);
+            $financial['net_shipping_cost']          = round($financial['total_carrier_fee'] - $financial['shipping_collected'], 2);
+            $financial['cod_collected_by_carriers']  = (float) ($revRow['cod_sum'] ?? 0);
+            $financial['carrier_net_settlement']     = round($financial['cod_collected_by_carriers'] - $financial['total_carrier_fee'], 2);
+
+            // Tổng số đơn đã hủy (gồm COD + VietQR) để tính tỷ lệ hủy & mất doanh thu tiềm năng
+            $cancelRow = $this->db->query(
+                "SELECT COUNT(*) AS cnt, COALESCE(SUM(TongThanhToan), 0) AS amt
+                   FROM DON_HANG_ONLINE
+                  WHERE TrangThai = 'da_huy'
+                     OR (TrangThai = 'da_hoan_tien' AND LyDoHuy IS NOT NULL AND TRIM(LyDoHuy) <> '')"
+            )->fetch(PDO::FETCH_ASSOC) ?: [];
+            $financial['total_cancelled_orders'] = (int) ($cancelRow['cnt'] ?? 0);
+            $financial['total_cancelled_amount'] = (float) ($cancelRow['amt'] ?? 0);
+
+            // Đối soát chi tiết từng hãng ĐVVC (GHN, GHTK, Viettel Post, J&T Express) gồm cả cước hoàn/đổi trả
+            $carrierRows = $this->db->query(
+                "SELECT
+                    COALESCE(NULLIF(TRIM(DonViVanChuyen), ''), 'Chưa gắn ĐVVC') AS carrier_name,
+                    COUNT(CASE WHEN TrangThai IN ('da_giao', 'hoan_tat') THEN 1 END) AS completed_count,
+                    COUNT(CASE WHEN TrangThai IN ('da_van_chuyen', 'dang_giao', 'cho_khach_xac_nhan') THEN 1 END) AS in_transit_count,
+                    COUNT(CASE WHEN (TrangThai IN ('da_hoan_tien', 'da_huy') AND DonViVanChuyen IS NOT NULL AND TRIM(DonViVanChuyen) <> '') OR COALESCE(PhiShipHoan, 0) > 0 THEN 1 END) AS return_ship_count,
+                    COALESCE(SUM(CASE WHEN TrangThai IN ('da_giao', 'hoan_tat') AND LOWER(COALESCE(PhuongThucThanhToan, '')) = 'cod' THEN TongThanhToan ELSE 0 END), 0) AS cod_collected,
+                    COALESCE(SUM(CASE WHEN TrangThai IN ('da_giao', 'hoan_tat') THEN PhiVanChuyen ELSE 0 END), 0) AS customer_ship_paid,
+                    COALESCE(SUM(CASE WHEN TrangThai IN ('da_giao', 'hoan_tat') THEN COALESCE(NULLIF(CuocDVVC, 0), PhiVanChuyen) ELSE 0 END), 0) AS outbound_fee,
+                    COALESCE(SUM(CASE WHEN TrangThai IN ('da_hoan_tien', 'da_huy') AND DonViVanChuyen IS NOT NULL AND TRIM(DonViVanChuyen) <> '' THEN COALESCE(CuocDVVC, 0) + COALESCE(PhiShipHoan, 0) WHEN TrangThai IN ('da_giao', 'hoan_tat') THEN COALESCE(PhiShipHoan, 0) ELSE 0 END), 0) AS return_fee,
+                    COALESCE(SUM(CASE WHEN TrangThai IN ('da_giao', 'hoan_tat') THEN COALESCE(TroGiaShipShop, 0) ELSE 0 END), 0) AS wholesale_subsidy
+                   FROM DON_HANG_ONLINE
+                  WHERE TrangThai IN ('da_van_chuyen', 'dang_giao', 'cho_khach_xac_nhan', 'da_giao', 'hoan_tat')
+                     OR (TrangThai IN ('da_hoan_tien', 'da_huy') AND DonViVanChuyen IS NOT NULL AND TRIM(DonViVanChuyen) <> '')
+                  GROUP BY COALESCE(NULLIF(TRIM(DonViVanChuyen), ''), 'Chưa gắn ĐVVC')
+                  ORDER BY completed_count DESC, outbound_fee DESC"
+            )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            foreach ($carrierRows as $cr) {
+                $cName = (string) ($cr['carrier_name'] ?? 'ĐVVC');
+                $mult = \App\Modules\CartCheckout\Models\CheckoutModel::getCarrierRateMultiplier($cName);
+                $rateLabel = $mult < 1.0
+                    ? ('-' . (int) round((1 - $mult) * 100) . '% cước')
+                    : ($mult > 1.0 ? ('+' . (int) round(($mult - 1) * 100) . '% cước') : 'Cước chuẩn');
+                $codCol = (float) ($cr['cod_collected'] ?? 0);
+                $outFee = (float) ($cr['outbound_fee'] ?? 0);
+                $retFee = (float) ($cr['return_fee'] ?? 0);
+                $cFee = round($outFee + $retFee, 2);
+                $carriers[] = [
+                    'carrier_name'       => $cName,
+                    'rate_label'         => $rateLabel,
+                    'completed_count'    => (int) ($cr['completed_count'] ?? 0),
+                    'in_transit_count'   => (int) ($cr['in_transit_count'] ?? 0),
+                    'return_ship_count'  => (int) ($cr['return_ship_count'] ?? 0),
+                    'cod_collected'      => $codCol,
+                    'customer_ship_paid' => (float) ($cr['customer_ship_paid'] ?? 0),
+                    'outbound_fee'       => $outFee,
+                    'return_fee'         => $retFee,
+                    'carrier_fee'        => $cFee,
+                    'wholesale_subsidy'  => (float) ($cr['wholesale_subsidy'] ?? 0),
+                    'net_settlement'     => round($codCol - $cFee, 2),
+                ];
+            }
+
+            // Tách doanh thu Tiền vải vs Tiền công may từ CT_DON_HANG_ONLINE của các đơn hoàn tất
+            $lineRows = $this->db->query(
+                "SELECT COALESCE(ct.LoaiHang, 'vai') AS LoaiHang,
+                        COALESCE(SUM(ct.ThanhTien), 0) AS TongTien
+                   FROM CT_DON_HANG_ONLINE ct
+                   INNER JOIN DON_HANG_ONLINE dh ON dh.MaDon = ct.MaDon
+                  WHERE dh.TrangThai IN ('da_giao', 'hoan_tat')
+                  GROUP BY COALESCE(ct.LoaiHang, 'vai')"
+            )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            foreach ($lineRows as $lr) {
+                if (($lr['LoaiHang'] ?? 'vai') === 'cong_may') {
+                    $financial['tailoring_labor_revenue'] += (float) $lr['TongTien'];
+                } else {
+                    $financial['fabric_sales_revenue'] += (float) $lr['TongTien'];
+                }
+            }
+
+            // 2. Tổng thu nhập thợ may từ LICH_SU_HOA_HONG (tách Hoa hồng vs Công may)
+            $earnRow = $this->db->query(
+                "SELECT
+                    COALESCE(SUM(CASE WHEN SoTien > 0 AND MaDonHangCode LIKE 'MAY-%' THEN SoTien ELSE 0 END), 0) AS total_may,
+                    COALESCE(SUM(CASE WHEN SoTien > 0 AND (MaDonHangCode IS NULL OR MaDonHangCode NOT LIKE 'MAY-%') THEN SoTien ELSE 0 END), 0) AS total_aff
+                   FROM LICH_SU_HOA_HONG"
+            )->fetch(PDO::FETCH_ASSOC) ?: [];
+            $financial['total_tailoring_earned'] = (float) ($earnRow['total_may'] ?? 0);
+            $financial['total_affiliate_earned'] = (float) ($earnRow['total_aff'] ?? 0);
+
+            // 3. Thống kê rút tiền & công nợ ví thợ may
+            $wdRow = $this->db->query(
+                "SELECT
+                    COALESCE(SUM(CASE WHEN TrangThai IN ('Đã chuyển khoản', 'Mô phỏng hoàn tất') AND HinhThuc = 'NganHang' THEN SoTien ELSE 0 END), 0) AS wd_bank,
+                    COALESCE(SUM(CASE WHEN TrangThai IN ('Đã chuyển khoản', 'Mô phỏng hoàn tất') AND HinhThuc = 'MuaVaiAura' THEN SoTien ELSE 0 END), 0) AS wd_voucher,
+                    COALESCE(SUM(CASE WHEN TrangThai IN ('Chờ duyệt', 'Chờ chuyển khoản') THEN SoTien ELSE 0 END), 0) AS wd_pending
+                   FROM YEU_CAU_RUT_TIEN"
+            )->fetch(PDO::FETCH_ASSOC) ?: [];
+            $financial['total_withdrawn_bank'] = (float) ($wdRow['wd_bank'] ?? 0);
+            $financial['total_withdrawn_voucher'] = (float) ($wdRow['wd_voucher'] ?? 0);
+            $financial['pending_withdrawals_sum'] = (float) ($wdRow['wd_pending'] ?? 0);
+
+            $financial['wallet_liability'] = (float) ($this->db->query('SELECT COALESCE(SUM(SoTienHoaHong), 0) FROM VI_HOA_HONG')->fetchColumn() ?: 0);
+
+            // Lợi nhuận/doanh thu thuần giữ lại của shop = Tổng thực thu đơn hoàn tất - Cước trả ĐVVC - Tổng thu nhập Thợ may (Công may + Hoa hồng)
+            // (Tương đương: Doanh thu hàng hóa - Thu nhập Thợ may - Chi phí ship ròng/trợ giá của Shop)
+            $completedPayoutRow = $this->db->query(
+                "SELECT COALESCE(SUM(ls.SoTien), 0)
+                   FROM LICH_SU_HOA_HONG ls
+                  WHERE ls.SoTien > 0
+                    AND (
+                        ls.MaDonHangCode IN (SELECT MaDon FROM DON_HANG_ONLINE WHERE TrangThai IN ('da_giao', 'hoan_tat'))
+                        OR ls.MaDonHangCode IN (SELECT CONCAT('MAY-', MaDon) FROM DON_HANG_ONLINE WHERE TrangThai IN ('da_giao', 'hoan_tat'))
+                    )"
+            )->fetchColumn();
+            $financial['completed_tailor_payout'] = (float) ($completedPayoutRow ?: 0);
+            $financial['shop_net_retained'] = max(
+                0.0,
+                round($financial['completed_revenue'] - $financial['total_carrier_fee'] - $financial['completed_tailor_payout'], 2)
+            );
+
+            $financial['total_customers'] = (int) ($this->db->query("SELECT COUNT(*) FROM KHACH_HANG WHERE COALESCE(LoaiKhach, '') <> 'Affiliate'")->fetchColumn() ?: 0);
+            $financial['approved_lookbooks'] = (int) ($this->db->query("SELECT COUNT(*) FROM LOOKBOOK WHERE TrangThaiDuyet = 'Đã duyệt'")->fetchColumn() ?: 0);
+
+            // 3b. Thống kê Hoàn tiền khách hàng (Hủy đơn VietQR + Trả hàng lỗi) từ YEU_CAU_TRA_HANG
+            try {
+                $refRow = $this->db->query(
+                    "SELECT
+                        COUNT(CASE WHEN TrangThai = 'da_hoan_tien' THEN 1 END) AS ref_cnt,
+                        COALESCE(SUM(CASE WHEN TrangThai = 'da_hoan_tien' THEN SoTienHoan ELSE 0 END), 0) AS ref_sum,
+                        COALESCE(SUM(CASE WHEN TrangThai = 'da_hoan_tien' AND HinhThucHoan = 'ngan_hang' THEN SoTienHoan ELSE 0 END), 0) AS ref_bank,
+                        COALESCE(SUM(CASE WHEN TrangThai = 'da_hoan_tien' AND HinhThucHoan = 'voucher' THEN SoTienHoan ELSE 0 END), 0) AS ref_voucher,
+                        COUNT(CASE WHEN TrangThai = 'da_hoan_tien' AND LyDo LIKE 'Hủy đơn%' THEN 1 END) AS cancel_cnt,
+                        COALESCE(SUM(CASE WHEN TrangThai = 'da_hoan_tien' AND LyDo LIKE 'Hủy đơn%' THEN SoTienHoan ELSE 0 END), 0) AS cancel_sum,
+                        COUNT(CASE WHEN TrangThai = 'da_hoan_tien' AND (LyDo IS NULL OR LyDo NOT LIKE 'Hủy đơn%') THEN 1 END) AS ret_cnt,
+                        COALESCE(SUM(CASE WHEN TrangThai = 'da_hoan_tien' AND (LyDo IS NULL OR LyDo NOT LIKE 'Hủy đơn%') THEN SoTienHoan ELSE 0 END), 0) AS ret_sum,
+                        COUNT(CASE WHEN TrangThai = 'cho_duyet' AND LoaiYeuCau = 'hoan_tien' THEN 1 END) AS pend_cnt,
+                        COALESCE(SUM(CASE WHEN TrangThai = 'cho_duyet' AND LoaiYeuCau = 'hoan_tien' THEN SoTienHoan ELSE 0 END), 0) AS pend_sum,
+                        COUNT(CASE WHEN TrangThai = 'da_doi_vai' THEN 1 END) AS exch_cnt
+                       FROM YEU_CAU_TRA_HANG"
+                )->fetch(PDO::FETCH_ASSOC) ?: [];
+                $financial['total_refunded_count']   = (int) ($refRow['ref_cnt'] ?? 0);
+                $financial['total_refunded_amount']  = (float) ($refRow['ref_sum'] ?? 0);
+                $financial['total_refunded_bank']    = (float) ($refRow['ref_bank'] ?? 0);
+                $financial['total_refunded_voucher'] = (float) ($refRow['ref_voucher'] ?? 0);
+                $financial['cancel_refund_count']    = (int) ($refRow['cancel_cnt'] ?? 0);
+                $financial['cancel_refund_amount']   = (float) ($refRow['cancel_sum'] ?? 0);
+                $financial['return_refund_count']    = (int) ($refRow['ret_cnt'] ?? 0);
+                $financial['return_refund_amount']   = (float) ($refRow['ret_sum'] ?? 0);
+                $financial['pending_refund_count']   = (int) ($refRow['pend_cnt'] ?? 0);
+                $financial['pending_refund_amount']  = (float) ($refRow['pend_sum'] ?? 0);
+                $financial['exchanged_count']        = (int) ($refRow['exch_cnt'] ?? 0);
+
+                // Tổng hợp P&L dòng tiền toàn diện (GMV gồm cả đơn hoàn tất + đơn hoàn tiền)
+                $financial['gross_collected_gmv'] = round($financial['completed_revenue'] + $financial['total_refunded_amount'], 2);
+                $financial['refund_rate_pct'] = $financial['gross_collected_gmv'] > 0
+                    ? round(($financial['total_refunded_amount'] / $financial['gross_collected_gmv']) * 100, 1)
+                    : 0.0;
+                $financial['voucher_retention_pct'] = $financial['total_refunded_amount'] > 0
+                    ? round(($financial['total_refunded_voucher'] / $financial['total_refunded_amount']) * 100, 1)
+                    : 0.0;
+                $carrierPayable = max(0.0, -$financial['carrier_net_settlement']);
+                $financial['short_term_payable'] = round(
+                    $financial['wallet_liability'] + $financial['pending_refund_amount'] + $carrierPayable,
+                    2
+                );
+
+                $recentRefunds = $this->db->query(
+                    "SELECT yc.MaYeuCau, yc.MaDon, yc.LyDo, yc.HinhThucHoan, yc.SoTienHoan,
+                            yc.MaVoucherHoan, yc.NganHangNhan, yc.SoTaiKhoanNhan, yc.NgayXuLy, yc.NgayTao,
+                            dh.TenKH, dh.SDT
+                       FROM YEU_CAU_TRA_HANG yc
+                       JOIN DON_HANG_ONLINE dh ON dh.MaDon = yc.MaDon
+                      WHERE yc.TrangThai = 'da_hoan_tien'
+                      ORDER BY COALESCE(yc.NgayXuLy, yc.NgayTao) DESC, yc.MaYeuCau DESC
+                      LIMIT 10"
+                )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            } catch (Throwable $ignored) {}
+
+            // 4. Bảng thống kê chi tiết từng Thợ may
+            $tailorSql = "
+                SELECT
+                    nv.MaNV,
+                    nv.TenNV,
+                    nv.TenTiemMay,
+                    nv.SDT,
+                    nv.AffiliateCode,
+                    nv.NganHang,
+                    COALESCE(vhh.SoTienHoaHong, 0) AS CurrentBalance,
+                    COALESCE(vhh.TongTichLuy, 0) AS TotalAccumulated,
+                    COALESCE(lb.ApprovedCount, 0) AS ApprovedLookbooks,
+                    COALESCE(lb.PendingCount, 0) AS PendingLookbooks,
+                    COALESCE(dh.TailoringDoneCount, 0) AS CompletedTailoringOrders,
+                    COALESCE(dh.TailoringActiveCount, 0) AS ActiveTailoringOrders,
+                    COALESCE(ls.AffTotal, 0) AS AffiliateCommissionTotal,
+                    COALESCE(ls.MayTotal, 0) AS TailoringFeeTotal,
+                    COALESCE(ls.TxCount, 0) AS EarnedTxCount,
+                    COALESCE(wd.WithdrawnTotal, 0) AS TotalWithdrawn
+                FROM NHAN_VIEN nv
+                LEFT JOIN VI_HOA_HONG vhh ON vhh.MaNV = nv.MaNV
+                LEFT JOIN (
+                    SELECT nvlb.MaNV,
+                           SUM(CASE WHEN l.TrangThaiDuyet = 'Đã duyệt' THEN 1 ELSE 0 END) AS ApprovedCount,
+                           SUM(CASE WHEN l.TrangThaiDuyet = 'Chờ duyệt' THEN 1 ELSE 0 END) AS PendingCount
+                      FROM NHANVIEN_LOOKBOOK nvlb
+                      INNER JOIN LOOKBOOK l ON l.MaLookBook = nvlb.MaLookBook
+                     GROUP BY nvlb.MaNV
+                ) lb ON lb.MaNV = nv.MaNV
+                LEFT JOIN (
+                    SELECT MaThoMay,
+                           SUM(CASE WHEN TrangThai IN ('da_giao', 'hoan_tat') THEN 1 ELSE 0 END) AS TailoringDoneCount,
+                           SUM(CASE WHEN TrangThai IN ('da_thanh_toan', 'dang_xu_ly', 'da_may_xong', 'dang_dong_goi', 'da_van_chuyen', 'dang_giao', 'cho_khach_xac_nhan') THEN 1 ELSE 0 END) AS TailoringActiveCount
+                      FROM DON_HANG_ONLINE
+                     WHERE LoaiDon = 'dat_may' AND MaThoMay IS NOT NULL
+                     GROUP BY MaThoMay
+                ) dh ON dh.MaThoMay = nv.MaNV
+                LEFT JOIN (
+                    SELECT MaNV,
+                           SUM(CASE WHEN SoTien > 0 AND MaDonHangCode LIKE 'MAY-%' THEN SoTien ELSE 0 END) AS MayTotal,
+                           SUM(CASE WHEN SoTien > 0 AND (MaDonHangCode IS NULL OR MaDonHangCode NOT LIKE 'MAY-%') THEN SoTien ELSE 0 END) AS AffTotal,
+                           SUM(CASE WHEN SoTien > 0 THEN 1 ELSE 0 END) AS TxCount
+                      FROM LICH_SU_HOA_HONG
+                     GROUP BY MaNV
+                ) ls ON ls.MaNV = nv.MaNV
+                LEFT JOIN (
+                    SELECT MaNV,
+                           SUM(CASE WHEN TrangThai IN ('Đã chuyển khoản', 'Mô phỏng hoàn tất') THEN SoTien ELSE 0 END) AS WithdrawnTotal
+                      FROM YEU_CAU_RUT_TIEN
+                     GROUP BY MaNV
+                ) wd ON wd.MaNV = nv.MaNV
+                WHERE nv.ViTri LIKE '%Thợ may%'
+                   OR nv.TenTiemMay IS NOT NULL
+                   OR nv.AffiliateCode IS NOT NULL
+                   OR COALESCE(vhh.TongTichLuy, 0) > 0
+                   OR COALESCE(dh.TailoringDoneCount, 0) > 0
+                ORDER BY (COALESCE(ls.AffTotal, 0) + COALESCE(ls.MayTotal, 0)) DESC, nv.MaNV ASC
+            ";
+            $tailors = $this->db->query($tailorSql)->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $financial['total_tailors'] = count($tailors);
+
+            // 5. Top 5 mẫu vải bán chạy (tính từ đơn hoàn tất)
+            $topSql = "
+                SELECT
+                    COALESCE(NULLIF(ct.MaVai, ''), 'VAI') AS MaVai,
+                    ct.TenSP,
+                    COUNT(DISTINCT ct.MaDon) AS SoDon,
+                    ROUND(SUM(ct.SoMet), 1) AS TongMet,
+                    ROUND(SUM(ct.ThanhTien), 0) AS DoanhThu
+                FROM CT_DON_HANG_ONLINE ct
+                INNER JOIN DON_HANG_ONLINE dh ON dh.MaDon = ct.MaDon
+                WHERE dh.TrangThai IN ('da_giao', 'hoan_tat')
+                  AND COALESCE(ct.LoaiHang, 'vai') = 'vai'
+                GROUP BY COALESCE(NULLIF(ct.MaVai, ''), 'VAI'), ct.TenSP
+                ORDER BY DoanhThu DESC, TongMet DESC
+                LIMIT 5
+            ";
+            $topFabrics = $this->db->query($topSql)->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable $ignored) {}
+
+        return [
+            'financial'      => $financial,
+            'tailors'        => $tailors,
+            'top_fabrics'    => $topFabrics,
+            'recent_refunds' => $recentRefunds,
+            'carriers'       => $carriers,
+        ];
     }
 
     private function detectIconAndBadge(string $tenSP, array $data): array

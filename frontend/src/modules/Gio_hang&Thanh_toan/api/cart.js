@@ -64,7 +64,10 @@
   }
 
   function writeCart(items) {
-    try { localStorage.setItem(CART_KEY, JSON.stringify(items)); } catch (e) {}
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(items));
+      window.dispatchEvent(new CustomEvent('aura:cart-updated'));
+    } catch (e) {}
   }
 
   function readVoucher() {
@@ -88,9 +91,21 @@
 
   function voucherDiscountFor(subtotal) {
     if (!appliedVoucher || subtotal <= 0) return 0;
+    const minOrder = num(appliedVoucher.donToiThieu, 0);
+    if (minOrder > 0 && subtotal + 0.01 < minOrder) return 0;
     const value = num(appliedVoucher.giaTri, 0);
-    const raw = appliedVoucher.loaiGiam === '%' ? subtotal * (value / 100) : value;
+    let raw = appliedVoucher.loaiGiam === '%' ? subtotal * (value / 100) : value;
+    const cap = num(appliedVoucher.giamToiDa, 0);
+    if (appliedVoucher.loaiGiam === '%' && cap > 0) raw = Math.min(raw, cap);
     return Math.max(0, Math.min(Math.round(raw), Math.round(subtotal)));
+  }
+
+  function currentCartOrderType() {
+    const selected = rows().filter((row) => {
+      const cb = row.querySelector('.item-checkbox');
+      return !cb || cb.checked;
+    });
+    return selected.some((r) => r.dataset.orderType === 'dat_may') ? 'dat_may' : 'mua_vai';
   }
 
   function currentSubtotal() {
@@ -102,6 +117,11 @@
       const threshold = num(row.dataset.wholesaleThreshold, DEFAULT_THRESHOLD);
       const discount = num(row.dataset.wholesaleDiscount, DEFAULT_DISCOUNT);
       const input = row.querySelector('.qty-input');
+      if (row.dataset.orderType === 'dat_may') {
+        const quantity = Math.max(1, Math.floor(num(input && input.value, 1)));
+        subtotal += (price * num(row.dataset.metersPerGarment, 0) + num(row.dataset.laborPrice, 0)) * quantity;
+        return;
+      }
       const meters = Math.max(0.5, round1(num(input && input.value, 0.5)));
       const wholesale = meters >= threshold && discount > 0;
       const unit = wholesale ? price * (1 - discount) : price;
@@ -111,39 +131,55 @@
   }
 
   function normalize(raw, index) {
-    const meters = Math.max(0.5, round1(num(raw.soMet, 2.4)));
+    const orderType = raw.orderType === 'dat_may' ? 'dat_may' : 'mua_vai';
+    const garmentQuantity = Math.max(1, Math.min(10, Math.floor(num(raw.garmentQuantity, 1))));
+    const metersPerGarment = Math.max(0, round1(num(raw.fabricMetersPerGarment, 0)));
+    const meters = orderType === 'dat_may'
+      ? round1(metersPerGarment * garmentQuantity)
+      : Math.max(0.5, round1(num(raw.soMet, 2.4)));
     return {
       id: String(raw.maVai || raw.id || ('lookbook-' + index)),
       code: String(raw.maVai || ''),
-      name: String(raw.tenSP || 'Vải Aura Fabrics'),
+      name: String(raw.tenSP || 'Vải Tiệm Vải Online'),
       img: safeImg(raw.img),
       color: String(raw.mauSac || 'Tiêu chuẩn'),
       width: String(raw.chatLieuSize || raw.khoVai || raw.dinhLuong || 'Khổ tiêu chuẩn'),
       packing: String(raw.dinhLuong || ('Cắt liền ' + meters + 'm')),
+      sizeCode: String(raw.sizeCode || ''),
       ref: String(raw.refCode || ''),
       price: num(raw.donGia, 0),
       meters: meters,
       threshold: num(raw.wholesaleThreshold, DEFAULT_THRESHOLD),
       discount: num(raw.wholesaleDiscount, DEFAULT_DISCOUNT),
+      orderType: orderType,
+      lookbookId: num(raw.lookbookId, 0),
+      garmentQuantity: garmentQuantity,
+      fabricMetersPerGarment: metersPerGarment,
+      laborPrice: num(raw.laborPrice, 0),
       checked: raw.checked !== false
     };
   }
 
   function unitPrice(item) {
+    if (item.orderType === 'dat_may') return item.price * item.fabricMetersPerGarment + item.laborPrice;
     const wholesale = item.meters >= item.threshold && item.discount > 0;
     return wholesale ? item.price * (1 - item.discount) : item.price;
   }
 
   function rowHtml(item) {
-    const wholesale = item.meters >= item.threshold && item.discount > 0;
+    const tailored = item.orderType === 'dat_may';
+    const wholesale = !tailored && item.meters >= item.threshold && item.discount > 0;
     const unit = unitPrice(item);
-    const line = unit * item.meters;
-    const save = (item.price - unit) * item.meters;
+    const line = unit * (tailored ? item.garmentQuantity : item.meters);
+    const save = tailored ? 0 : (item.price - unit) * item.meters;
 
     return `
       <div class="cart-item px-space-md py-space-md flex flex-col gap-space-sm bg-surface-container-lowest hover:bg-surface-container-low/40 transition-colors"
            data-id="${esc(item.id)}" data-code="${esc(item.code)}" data-name="${esc(item.name)}"
            data-ref="${esc(item.ref)}" data-color="${esc(item.color)}" data-width="${esc(item.width)}"
+           data-size="${esc(item.sizeCode)}"
+           data-order-type="${esc(item.orderType)}" data-lookbook-id="${item.lookbookId}"
+           data-garment-quantity="${item.garmentQuantity}" data-meters-per-garment="${item.fabricMetersPerGarment}" data-labor-price="${item.laborPrice}"
            data-dinh-luong="${esc(item.packing)}" data-base-price="${item.price}"
            data-wholesale-threshold="${item.threshold}" data-wholesale-discount="${item.discount}">
         <div class="flex items-start gap-space-sm">
@@ -155,51 +191,54 @@
               ? `<img class="w-full h-full object-cover" src="${esc(item.img)}" alt="${esc(item.name)}">`
               : `<div class="w-full h-full flex items-center justify-center text-outline"><span class="material-symbols-outlined">texture</span></div>`}
             <span class="absolute bottom-0 inset-x-0 bg-primary/75 text-on-primary font-label-sm text-[9px] text-center py-0.5 truncate px-1">
-              ${esc(item.code || 'AURA')} · ${esc(item.width)}
+              ${tailored ? 'ĐẶT MAY · ' + esc(item.sizeCode) : esc(item.code || 'VAI') + ' · ' + esc(item.width)}
             </span>
           </div>
           <div class="flex-1 min-w-0 flex flex-col justify-between self-stretch pr-2">
             <div>
               <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                ${wholesale
+                ${tailored
+                  ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-label-sm text-[9px] uppercase font-bold">May thành phẩm</span>`
+                  : wholesale
                   ? `<span class="px-1.5 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-[9px] uppercase font-bold">Giảm ${Math.round(item.discount * 100)}% sỉ &gt;${item.threshold}m</span>`
-                  : `<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed font-label-sm text-[9px] uppercase font-bold">Freeship Xtra</span>`}
+                  : `<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed font-label-sm text-[9px] uppercase font-bold">Ship -25% (≥15m)</span>`}
                 <h3 class="font-headline-sm text-headline-sm text-on-surface truncate">${esc(item.name)}</h3>
               </div>
+              ${item.sizeCode ? `<div class="text-[11px] text-outline">${tailored ? 'Size đặt may:' : 'Size mẫu tham khảo:'} ${esc(item.sizeCode)}${tailored ? ` · ${item.garmentQuantity} bộ` : ''}</div>` : ''}
               <div class="flex flex-wrap items-center gap-2 mt-1">
-                <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container font-label-md text-label-md text-on-surface-variant">
-                  <span>Màu: ${esc(item.color)} | Khổ: ${esc(item.width)}</span>
-                </div>
+                ${tailored
+                  ? `<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container font-label-md text-label-md text-on-surface-variant"><span>Vải ${item.fabricMetersPerGarment.toFixed(1)}m/bộ · Công ${vnd(item.laborPrice)}/bộ</span></div>`
+                  : `<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container font-label-md text-label-md text-on-surface-variant"><span>Màu: ${esc(item.color)} | Khổ: ${esc(item.width)}</span></div>`}
               </div>
             </div>
             <div class="flex items-center gap-2 mt-2">
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container-high font-label-sm text-label-sm text-on-surface-variant">
                 <span class="material-symbols-outlined text-[13px] text-secondary">inventory_2</span>
-                <span>Quy cách: ${esc(item.packing)}</span>
+                <span>${tailored ? esc(item.packing) : 'Quy cách: ' + esc(item.packing)}</span>
               </span>
             </div>
           </div>
           <div class="w-24 text-right pt-2 shrink-0 hidden sm:block">
             <p class="item-base-price-old font-body-sm text-body-sm text-outline line-through ${wholesale ? '' : 'hidden'}">${vnd(item.price)}</p>
             <p class="item-unit-price font-label-lg text-label-lg ${wholesale ? 'text-secondary' : 'text-on-surface'} font-semibold">${vnd(unit)}</p>
-            <p class="font-label-sm text-label-sm text-outline">/ mét<span class="item-wholesale-label">${wholesale ? ' (Giá sỉ)' : ''}</span></p>
+            <p class="font-label-sm text-label-sm text-outline"><span class="item-unit-label">/ ${tailored ? 'bộ' : 'mét'}</span><span class="item-wholesale-label">${wholesale ? ' (Giá sỉ)' : ''}</span></p>
           </div>
           <div class="w-36 flex flex-col items-center justify-center shrink-0 pt-1">
             <div class="flex items-center bg-surface-container-low rounded-lg p-0.5 shadow-xs">
-              <button type="button" class="qty-btn-decrease w-7 h-7 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container-high transition-colors font-bold" title="Giảm 0.1m">
+              <button type="button" class="qty-btn-decrease w-7 h-7 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container-high transition-colors font-bold" title="${tailored ? 'Giảm 1 bộ' : 'Giảm 0.1m'}">
                 <span class="material-symbols-outlined text-[15px]">remove</span>
               </button>
               <div class="relative flex items-center">
                 <input class="qty-input w-16 text-center bg-transparent font-label-lg text-label-lg text-on-surface font-bold focus:outline-none"
-                       min="0.5" step="0.1" type="number" value="${item.meters}">
-                <span class="font-label-sm text-label-sm text-outline absolute right-1 pointer-events-none">m</span>
+                       min="${tailored ? '1' : '0.5'}" step="${tailored ? '1' : '0.1'}" type="number" value="${tailored ? item.garmentQuantity : item.meters}">
+                <span class="font-label-sm text-label-sm text-outline absolute right-1 pointer-events-none">${tailored ? 'bộ' : 'm'}</span>
               </div>
-              <button type="button" class="qty-btn-increase w-7 h-7 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container-high transition-colors font-bold" title="Tăng 0.1m">
+              <button type="button" class="qty-btn-increase w-7 h-7 flex items-center justify-center rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container-high transition-colors font-bold" title="${tailored ? 'Tăng 1 bộ' : 'Tăng 0.1m'}">
                 <span class="material-symbols-outlined text-[15px]">add</span>
               </button>
             </div>
             <span class="font-label-sm text-[10px] ${wholesale ? 'text-secondary font-semibold' : 'text-outline'} mt-1">
-              ${wholesale ? 'Đã kích hoạt giá sỉ' : 'Cắt chuẩn lẻ 0.1m'}
+              ${tailored ? 'Tăng giảm theo số bộ' : wholesale ? 'Đã kích hoạt giá sỉ' : 'Cắt chuẩn lẻ 0.1m'}
             </span>
           </div>
           <div class="w-28 text-right pt-2 shrink-0">
@@ -227,40 +266,54 @@
     const checkbox = row.querySelector('.item-checkbox');
     const img = row.querySelector('img');
     const title = row.querySelector('h3');
+    const tailored = row.dataset.orderType === 'dat_may';
+    const quantity = tailored ? Math.max(1, Math.floor(num(qty && qty.value, 1))) : 0;
+    const metersPerGarment = num(row.dataset.metersPerGarment, 0);
     return {
       maVai: row.dataset.code || row.dataset.id || '',
       tenSP: row.dataset.name || (title ? title.textContent.trim() : ''),
-      soMet: Math.max(0.5, round1(num(qty && qty.value, 0.5))),
+      soMet: tailored ? round1(metersPerGarment * quantity) : Math.max(0.5, round1(num(qty && qty.value, 0.5))),
       donGia: num(row.dataset.basePrice, 0),
       img: img ? img.getAttribute('src') : '',
       refCode: row.dataset.ref || '',
+      sizeCode: row.dataset.size || '',
       dinhLuong: row.dataset.dinhLuong || '',
       mauSac: row.dataset.color || '',
       chatLieuSize: row.dataset.width || '',
       wholesaleThreshold: num(row.dataset.wholesaleThreshold, DEFAULT_THRESHOLD),
       wholesaleDiscount: num(row.dataset.wholesaleDiscount, DEFAULT_DISCOUNT),
+      orderType: tailored ? 'dat_may' : 'mua_vai',
+      lookbookId: num(row.dataset.lookbookId, 0),
+      garmentQuantity: quantity,
+      fabricMetersPerGarment: metersPerGarment,
+      laborPrice: num(row.dataset.laborPrice, 0),
       checked: checkbox ? checkbox.checked : true
     };
   }
 
   function updateRow(row) {
+    const tailored = row.dataset.orderType === 'dat_may';
     const price = num(row.dataset.basePrice, 0);
     const threshold = num(row.dataset.wholesaleThreshold, DEFAULT_THRESHOLD);
     const discount = num(row.dataset.wholesaleDiscount, DEFAULT_DISCOUNT);
     const input = row.querySelector('.qty-input');
-    const meters = Math.max(0.5, round1(num(input && input.value, 0.5)));
-    if (input) input.value = meters;
+    const quantity = tailored ? Math.max(1, Math.min(10, Math.floor(num(input && input.value, 1)))) : 0;
+    const metersPerGarment = num(row.dataset.metersPerGarment, 0);
+    const meters = tailored ? round1(metersPerGarment * quantity) : Math.max(0.5, round1(num(input && input.value, 0.5)));
+    if (input) input.value = tailored ? quantity : meters;
 
-    const wholesale = meters >= threshold && discount > 0;
-    const unit = wholesale ? price * (1 - discount) : price;
-    const line = unit * meters;
-    const save = (price - unit) * meters;
+    const wholesale = !tailored && meters >= threshold && discount > 0;
+    const laborPrice = num(row.dataset.laborPrice, 0);
+    const unit = tailored ? price * metersPerGarment + laborPrice : (wholesale ? price * (1 - discount) : price);
+    const line = tailored ? unit * quantity : unit * meters;
+    const save = tailored ? 0 : (price - unit) * meters;
 
     const totalEl = row.querySelector('.item-line-total');
     const saveEl = row.querySelector('.item-savings-text');
     const unitEl = row.querySelector('.item-unit-price');
     const oldEl = row.querySelector('.item-base-price-old');
     const wsLabel = row.querySelector('.item-wholesale-label');
+    const unitLabel = row.querySelector('.item-unit-label');
     const checkbox = row.querySelector('.item-checkbox');
 
     if (totalEl) totalEl.textContent = vnd(line);
@@ -271,8 +324,9 @@
     if (unitEl) unitEl.textContent = vnd(unit);
     if (oldEl) oldEl.classList.toggle('hidden', !wholesale);
     if (wsLabel) wsLabel.textContent = wholesale ? ' (Giá sỉ)' : '';
+    if (unitLabel) unitLabel.textContent = '/ ' + (tailored ? 'bộ' : 'mét');
 
-    return { price, meters, save, checked: checkbox ? checkbox.checked : true };
+    return { price, meters, quantity, save, lineTotal: line, checked: checkbox ? checkbox.checked : true };
   }
 
   function persist() {
@@ -292,7 +346,7 @@
       if (data.checked) {
         count += 1;
         meters += data.meters;
-        raw += data.price * data.meters;
+        raw += data.lineTotal + data.save;
         wholesaleSave += data.save;
       }
     });
@@ -301,7 +355,7 @@
     const subtotal = Math.max(0, raw - wholesaleSave);
     const voucher = count > 0 ? voucherDiscountFor(subtotal) : 0;
     const finalTotal = Math.max(0, subtotal - voucher);
-    const totalSave = wholesaleSave + voucher + (metersText >= FREESHIP_METERS && count > 0 ? PACK_SAVE : 0);
+    const totalSave = wholesaleSave + voucher;
 
     if ($('totalItemsCount')) $('totalItemsCount').textContent = list.length;
     if ($('shippingMeterText')) $('shippingMeterText').textContent = metersText + 'm';
@@ -386,14 +440,21 @@
         ? 'Giảm ' + v.giaTri + '%'
         : 'Giảm ' + vnd(v.giaTri);
       const expiry = v.hanSuDung ? 'HSD ' + v.hanSuDung : 'Không giới hạn';
+      const rules = [];
+      if (num(v.donToiThieu, 0) > 0) rules.push('Đơn từ ' + vnd(v.donToiThieu));
+      if (v.loaiGiam === '%' && num(v.giamToiDa, 0) > 0) rules.push('Tối đa ' + vnd(v.giamToiDa));
+      if (num(v.gioiHanMoiKhach, 0) > 0) rules.push(num(v.gioiHanMoiKhach, 1) + ' lần/khách');
+      if (v.apDungLoaiDon === 'mua_vai') rules.push('Chỉ Mua vải');
+      else if (v.apDungLoaiDon === 'dat_may') rules.push('Chỉ Đặt may');
       return `
-        <div class="flex items-center justify-between gap-2 p-2 rounded-lg border ${active ? 'border-emerald-300 bg-emerald-50/50' : 'border-surface-container'}">
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border ${active ? 'border-emerald-300 bg-emerald-50/50' : 'border-surface-container'}">
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <span class="px-2 py-0.5 rounded bg-slate-900 text-white font-label-sm text-[10px] tracking-wider uppercase font-bold">${esc(v.maCode)}</span>
               <span class="font-label-md text-label-md text-on-surface truncate">${esc(v.tenChuongTrinh || valueLabel)}</span>
             </div>
-            <p class="font-body-sm text-[11px] text-outline mt-0.5 truncate">${esc(valueLabel)} · ${esc(expiry)}${v.moTaDieuKien ? ' · ' + esc(v.moTaDieuKien) : ''}</p>
+            <p class="font-body-sm text-[11px] text-outline mt-0.5 truncate">${esc(valueLabel)} · ${esc(expiry)}</p>
+            ${rules.length ? `<div class="flex flex-wrap gap-1 mt-1">${rules.map((r) => `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-medium">${esc(r)}</span>`).join('')}</div>` : ''}
           </div>
           <button type="button" data-voucher-code="${esc(v.maCode)}"
                   class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold ${active ? 'bg-emerald-600 text-white' : 'bg-surface-container text-on-surface hover:bg-surface-container-high'}">
@@ -453,10 +514,12 @@
     }
 
     try {
+      const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
       const response = await fetch('/api/gio-hang/voucher/kiem-tra', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ code: code, subtotal: subtotal })
+        headers: headers,
+        credentials: 'include',
+        body: JSON.stringify({ code: code, subtotal: subtotal, orderType: currentCartOrderType() })
       });
       const json = await response.json();
       if (!response.ok || json.status !== 'success' || !json.data) {
@@ -517,7 +580,10 @@
       if (event.target.matches('.item-checkbox')) {
         calc();
       } else if (event.target.matches('.qty-input')) {
-        event.target.value = Math.max(0.5, round1(num(event.target.value, 0.5)));
+        const row = event.target.closest('.cart-item');
+        event.target.value = row && row.dataset.orderType === 'dat_may'
+          ? Math.max(1, Math.min(10, Math.floor(num(event.target.value, 1))))
+          : Math.max(0.5, round1(num(event.target.value, 0.5)));
         calc();
       }
     });
@@ -528,9 +594,12 @@
 
       if (event.target.closest('.qty-btn-decrease') || event.target.closest('.qty-btn-increase')) {
         const input = row.querySelector('.qty-input');
-        const step = num(input && input.step, 0.1) || 0.1;
+        const tailored = row.dataset.orderType === 'dat_may';
+        const step = tailored ? 1 : (num(input && input.step, 0.1) || 0.1);
         const delta = event.target.closest('.qty-btn-increase') ? step : -step;
-        input.value = Math.max(0.5, round1(num(input.value, 0.5) + delta));
+        input.value = tailored
+          ? Math.max(1, Math.min(10, Math.floor(num(input.value, 1) + delta)))
+          : Math.max(0.5, round1(num(input.value, 0.5) + delta));
         calc();
         return;
       }
@@ -618,10 +687,18 @@
         }
 
         try {
+          saveVoucher(null);
           localStorage.setItem(CHECKOUT_KEY, JSON.stringify({
             items: items,
-            voucherCode: appliedVoucher ? appliedVoucher.maCode : '',
-            voucherDiscount: voucherDiscountFor(currentSubtotal()),
+            orderType: items.some((item) => item.orderType === 'dat_may') ? 'dat_may' : 'mua_vai',
+            tailoringItems: items.filter((item) => item.orderType === 'dat_may').map((item) => ({
+              lookbookId: item.lookbookId,
+              sizeCode: item.sizeCode,
+              garmentQuantity: item.garmentQuantity,
+              refCode: item.refCode || ''
+            })),
+            voucherCode: '',
+            voucherDiscount: 0,
             createdAt: Date.now()
           }));
         } catch (e) {
@@ -629,19 +706,21 @@
           return;
         }
 
-        window.location.href = CHECKOUT_URL;
+        const targetUrl = (window.AuraTabSession && window.AuraTabSession.get())
+          ? window.AuraTabSession.decorateUrl(CHECKOUT_URL, window.AuraTabSession.get())
+          : CHECKOUT_URL;
+        window.location.href = targetUrl;
       });
     }
   }
 
   function init() {
-    appliedVoucher = readVoucher();
+    appliedVoucher = null;
+    saveVoucher(null);
     hydrate();
     bind();
-    loadVouchers();
     calc();
     checkEmpty();
-    refreshVoucherUI();
     if (appliedVoucher) applyVoucher(appliedVoucher.maCode, true);
   }
 

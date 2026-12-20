@@ -13,6 +13,38 @@ use App\Middleware\CorsMiddleware;
 // 1. Nạp biến môi trường
 Env::load(__DIR__ . '/../.env');
 
+// Authenticated bank transaction notification for outgoing withdrawal transfers.
+$requestPath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?? '');
+if ($requestPath === '/api/webhooks/sepay' && strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
+    header('Content-Type: application/json; charset=UTF-8');
+    $expectedKey = (string)Env::get('BANK_WEBHOOK_KEY', '');
+    $authorization = trim((string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? ''));
+    $providedKey = (string)($_SERVER['HTTP_X_WEBHOOK_KEY'] ?? '');
+    if (preg_match('/^Apikey\s+(.+)$/i', $authorization, $match)) $providedKey = trim($match[1]);
+    if ($expectedKey === '' || $providedKey === '' || !hash_equals($expectedKey, $providedKey)) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'message' => 'Webhook authentication failed.']);
+        exit;
+    }
+
+    $payload = json_decode((string)file_get_contents('php://input'), true);
+    if (!is_array($payload)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Invalid JSON payload.']);
+        exit;
+    }
+    try {
+        require_once __DIR__ . '/../src/Modules/Admin/Models/AdminOperationsModel.php';
+        $result = (new AdminOperationsModel())->confirmOutgoingSePayTransfer($payload);
+        http_response_code(200);
+        echo json_encode(['success' => true, 'result' => $result]);
+    } catch (Throwable $error) {
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Webhook processing failed.']);
+    }
+    exit;
+}
+
 // 2. Thiết lập CORS
 CorsMiddleware::handle();
 
@@ -24,7 +56,19 @@ $router = new Router();
 
 // Hàm điều hướng chung cho trang chủ hoặc các modules giao diện
 $handleHomeOrLookbook = function () {
-    $module = (string) ($_GET['module'] ?? '');
+    $module = trim((string) ($_GET['module'] ?? ''));
+
+    $hasAdminLegacyParam = isset($_GET['action']) || isset($_POST['action']) || isset($_GET['edit_id']) || isset($_GET['filter_date']) || isset($_GET['filter_status']);
+    if ($module === '' && $hasAdminLegacyParam) {
+        $module = 'admin';
+    }
+
+    if ($module === 'storefront' || $module === 'shop' || $module === 'home') {
+        require_once __DIR__ . '/../src/Modules/Storefront/routes.php';
+        dispatchStorefrontModule();
+        exit;
+    }
+
     if ($module === 'lookbook') {
         require_once __DIR__ . '/../src/Modules/Lookbook&Affiliate/routes.php';
         dispatchLookbookAffiliateModule();

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../../autoload.php';
 require_once __DIR__ . '/../../../Config/database.php';
 require_once __DIR__ . '/../Models/LookbookModel.php';
 require_once __DIR__ . '/../Models/AffiliateModel.php';
@@ -33,14 +34,18 @@ class LookbookAffiliateController
 
         $tab = (string) ($_GET['tab'] ?? 'lookbook');
         if ($tab === 'admin') {
-            header('Location: index.php');
+            header('Location: index.php?module=admin');
             exit;
         }
 
         // KIỂM TRA PHÂN QUYỀN TRUY CẬP CỔNG THỢ MAY (TAB TAILOR)
-        $sessionUser = $_SESSION['user'] ?? null;
+        // Đọc tài khoản riêng của tab hiện tại (_as / X-Aura-Tab-Account) hoặc slot tương ứng
+        \App\Core\Session::init();
+        $sessionUser = \App\Core\Session::resolveTabUser($tab === 'tailor' ? 'affiliate' : null);
         $loaiTK = strtolower((string)($sessionUser['LoaiTK'] ?? $sessionUser['LoaiKhach'] ?? ''));
-        $isAffiliate = ($loaiTK === 'admin' 
+        $viTri = mb_strtolower((string)($sessionUser['ViTri'] ?? ''), 'UTF-8');
+        $isAdmin = $loaiTK === 'admin' || str_contains($viTri, 'quản trị');
+        $isAffiliate = ($isAdmin
             || strpos($loaiTK, 'affiliate') !== false 
             || strpos($loaiTK, 'thợ may') !== false 
             || strpos($loaiTK, 'tho may') !== false 
@@ -58,17 +63,37 @@ class LookbookAffiliateController
             $tab = 'lookbook';
         }
 
-        $defaultTailorId = $tab === 'tailor' ? 2 : 1;
-        $currentTailorId = max(1, (int) ($_GET['tailor_id'] ?? $defaultTailorId));
-        $category = (string) ($_GET['category'] ?? 'Tất cả mẫu');
+        // Customer Lookbook must not inherit a demo or first-row tailor account.
+        // Only an explicit valid referral code selects a tailor profile.
+        $currentTailorId = max(0, (int) ($_GET['tailor_id'] ?? 0));
+        if ($tab === 'tailor' && !$isAdmin) {
+            try {
+                $maKH = (int)($sessionUser['MaKH'] ?? 0);
+                if ($maKH <= 0) throw new RuntimeException('Tài khoản thợ may chưa được liên kết với hồ sơ cá nhân.');
+                $ownedProfile = (new \App\Modules\Tai_Khoan\Models\KhachHangModel())->ensureAffiliateEmployee($maKH);
+                $currentTailorId = (int)$ownedProfile['MaNV'];
+                $sessionUser['MaNV'] = $currentTailorId;
+                $sessionUser['AffiliateCode'] = $ownedProfile['AffiliateCode'];
+                \App\Core\Session::refreshAccountUser($sessionUser);
+            } catch (Throwable $error) {
+                http_response_code(403);
+                $flashMsg = $error->getMessage();
+                $flashType = 'error';
+                $currentTailorId = 0;
+                $tailor = null;
+            }
+        }
+        $category = trim((string) ($_GET['category'] ?? 'Tất cả mẫu'));
         $refCode = trim((string) ($_GET['ref'] ?? ''));
         $fabricFilter = trim((string) ($_GET['fabric'] ?? ''));
 
         $filters = [
             'keyword' => trim((string) ($_GET['keyword'] ?? '')),
             'mau_sac' => trim((string) ($_GET['mau_sac'] ?? '')),
+            'source'  => trim((string) ($_GET['source'] ?? 'all')),
+            'sort'    => trim((string) ($_GET['sort'] ?? 'default')),
         ];
-        $filterOptions = ['mau_sac' => []];
+        $filterOptions = ['mau_sac' => [], 'categories' => []];
 
         $referralTailor = null;
         $lookbooks = [];
@@ -76,7 +101,10 @@ class LookbookAffiliateController
         $tailor = null;
         $fabrics = [];
         $transactions = [];
+        $tailorWithdrawals = [];
         $affiliateOrders = [];
+        $tailoringOrders = [];
+        $myLookbooks = [];
 
         try {
             $db = \Database::getConnection();
@@ -89,15 +117,12 @@ class LookbookAffiliateController
             if ($tab === 'lookbook') {
                 if ($referralTailor) {
                     $currentTailorId = (int) $referralTailor['MaNV'];
-                } elseif ($refCode === '') {
-                    $defaultTailor = $db->query("SELECT MaNV FROM NHAN_VIEN WHERE AffiliateCode = 'minhanh' LIMIT 1")->fetch();
-                    if ($defaultTailor) {
-                        $currentTailorId = (int) $defaultTailor['MaNV'];
-                    }
                 }
                 $tailor = $this->affiliateModel->getTailorProfile($currentTailorId);
                 $filterOptions = $this->lookbookModel->getFilterOptions();
-                $lookbooks = $this->lookbookModel->getLookbooks($category, true, $filters);
+                // Lọc theo danh mục + từ khóa + màu sắc + phân loại + sắp xếp
+                $activeCategory = ($category !== '' && $category !== 'Tất cả mẫu') ? $category : null;
+                $lookbooks = $this->lookbookModel->getLookbooks($activeCategory, true, $filters);
                 
                 if ($fabricFilter !== '') {
                     $filtered = array_values(array_filter($lookbooks, static function (array $item) use ($fabricFilter): bool {
@@ -112,13 +137,22 @@ class LookbookAffiliateController
                     "SELECT MaNV, TenNV, TenTiemMay, AffiliateCode FROM NHAN_VIEN
                      WHERE ViTri LIKE '%Thợ may%' OR TenTiemMay IS NOT NULL ORDER BY MaNV ASC"
                 )->fetchAll();
+                if ($isAdmin && $currentTailorId <= 0 && !empty($allTailors)) {
+                    $currentTailorId = (int) $allTailors[0]['MaNV'];
+                }
+                require_once __DIR__ . '/../../CartCheckout/Models/CheckoutModel.php';
+                $checkoutModel = new \App\Modules\CartCheckout\Models\CheckoutModel();
+                $checkoutModel->syncPendingTailorPayouts();
                 $tailor = $this->affiliateModel->getTailorProfile($currentTailorId);
                 if ($tailor && !empty($tailor['MaNV'])) {
                     $currentTailorId = (int) $tailor['MaNV'];
                 }
-                $fabrics = $this->affiliateModel->getFabricsForAffiliate((string) ($tailor['AffiliateCode'] ?? ''));
+                $fabrics = $this->lookbookModel->getAvailableFabrics();
                 $transactions = $this->affiliateModel->getRecentTransactions($currentTailorId);
+                $tailorWithdrawals = $this->affiliateModel->getTailorWithdrawals($currentTailorId);
                 $affiliateOrders = $this->affiliateModel->getAffiliateOrders($currentTailorId);
+                $tailoringOrders = $checkoutModel->getTailoringOrdersForTailor($currentTailorId);
+                $myLookbooks = $this->lookbookModel->getLookbooksByTailor($currentTailorId);
             }
         } catch (Throwable $error) {
             http_response_code(500);
@@ -126,21 +160,79 @@ class LookbookAffiliateController
             $flashType = 'error';
         }
 
-        $flashMsg = $flashMsg ?? ($_SESSION['lookbook_flash_message'] ?? null);
-        $flashType = $flashType ?? ($_SESSION['lookbook_flash_type'] ?? 'success');
-        unset($_SESSION['lookbook_flash_message'], $_SESSION['lookbook_flash_type']);
+        $flashMsg = $flashMsg ?? ($_SESSION['lookbook_flash_message'] ?? $_SESSION['flash_msg'] ?? null);
+        $flashType = $flashType ?? ($_SESSION['lookbook_flash_type'] ?? $_SESSION['flash_type'] ?? 'success');
+        unset($_SESSION['lookbook_flash_message'], $_SESSION['lookbook_flash_type'], $_SESSION['flash_msg'], $_SESSION['flash_type']);
 
+        $activeAffiliate = $referralTailor;
         require $this->projectRoot . '/frontend/src/modules/Lookbook&Affiliate/pages/index.php';
     }
 
     private function handlePost(): void
     {
         $action = trim((string) ($_POST['action'] ?? ''));
+        \App\Core\Session::init();
+        $sessionUser = \App\Core\Session::resolveTabUser('affiliate');
+        $loaiTK = strtolower((string)($sessionUser['LoaiTK'] ?? $sessionUser['LoaiKhach'] ?? ''));
+        $viTri = mb_strtolower((string)($sessionUser['ViTri'] ?? ''), 'UTF-8');
+        $isAdmin = $loaiTK === 'admin' || str_contains($viTri, 'quản trị');
         $currentTailorId = max(1, (int) ($_POST['maNV'] ?? $_GET['tailor_id'] ?? 1));
         $flashType = 'success';
 
         try {
+            if (in_array($action, ['submit_lookbook', 'request_withdraw', 'create_affiliate_code', 'save_payout_details', 'update_tailoring_status'], true)) {
+                if ($isAdmin) {
+                    // Admin may act on an explicitly selected tailor profile.
+                } elseif (strpos($loaiTK, 'affiliate') !== false || strpos($loaiTK, 'thợ may') !== false || strpos($loaiTK, 'tho may') !== false || strpos($loaiTK, 'nhà may') !== false || strpos($loaiTK, 'nha may') !== false) {
+                    $maKH = (int)($sessionUser['MaKH'] ?? 0);
+                    if ($maKH <= 0) throw new RuntimeException('Vui lòng đăng nhập bằng tài khoản thợ may.');
+                    $ownedProfile = (new \App\Modules\Tai_Khoan\Models\KhachHangModel())->ensureAffiliateEmployee($maKH);
+                    $currentTailorId = (int)$ownedProfile['MaNV'];
+                } else {
+                    throw new RuntimeException('Vui lòng đăng nhập bằng tài khoản thợ may để thực hiện thao tác này.');
+                }
+            }
             switch ($action) {
+                case 'update_tailoring_status':
+                    require_once __DIR__ . '/../../CartCheckout/Models/CheckoutModel.php';
+                    (new \App\Modules\CartCheckout\Models\CheckoutModel())->updateTailoringStatus(
+                        $currentTailorId,
+                        trim((string)($_POST['maDon'] ?? '')),
+                        (string)($_POST['tailoringAction'] ?? '')
+                    );
+                    $this->flash('Đã cập nhật tiến độ đơn may.');
+                    break;
+                case 'save_payout_details':
+                    if ($isAdmin || strpos($loaiTK, 'affiliate') === false) {
+                        throw new RuntimeException('Chỉ thợ may mới được cập nhật tài khoản nhận tiền của hồ sơ mình.');
+                    }
+                    $bankName = trim((string)($_POST['nganHang'] ?? ''));
+                    $accountNumber = preg_replace('/\s+/', '', (string)($_POST['soTaiKhoan'] ?? '')) ?? '';
+                    $accountHolder = trim(preg_replace('/\s+/u', ' ', (string)($_POST['tenChuTaiKhoan'] ?? '')) ?? '');
+                    if ($bankName === '' || strlen($bankName) > 100) {
+                        throw new InvalidArgumentException('Tên ngân hàng không được để trống và tối đa 100 ký tự.');
+                    }
+                    if (!preg_match('/^[0-9]{6,30}$/', $accountNumber)) {
+                        throw new InvalidArgumentException('Số tài khoản test phải gồm 6–30 chữ số.');
+                    }
+                    if ($accountHolder === '' || mb_strlen($accountHolder) > 150) {
+                        throw new InvalidArgumentException('Tên chủ tài khoản không được để trống và tối đa 150 ký tự.');
+                    }
+                    $this->affiliateModel->updateTailorBankDetails($currentTailorId, $bankName, $accountNumber, $accountHolder);
+                    $this->flash('Đã lưu tài khoản nhận tiền cho hồ sơ thợ may.');
+                    break;
+
+                case 'create_affiliate_code':
+                    if ($isAdmin || strpos($loaiTK, 'affiliate') === false) {
+                        throw new RuntimeException('Chỉ tài khoản thợ may mới có thể tạo mã tiếp thị cá nhân.');
+                    }
+                    $maKH = (int)($sessionUser['MaKH'] ?? 0);
+                    if ($maKH <= 0) throw new RuntimeException('Vui lòng đăng nhập lại bằng tài khoản thợ may.');
+                    $requestedCode = trim((string)($_POST['affiliateCode'] ?? ''));
+                    $affiliateCode = (new \App\Modules\Tai_Khoan\Models\KhachHangModel())->createAffiliateCodeForAccount($maKH, $requestedCode);
+                    $this->flash('Đã tạo mã tiếp thị riêng cho tiệm.');
+                    break;
+
                 case 'submit_lookbook':
                     $imageUrl = trim((string) ($_POST['urlHinhAnh'] ?? ''));
                     if (isset($_FILES['anhLookbook']) && $_FILES['anhLookbook']['error'] === UPLOAD_ERR_OK) {
@@ -156,17 +248,47 @@ class LookbookAffiliateController
                         if (!move_uploaded_file((string) $_FILES['anhLookbook']['tmp_name'], $uploadDir . $fileName)) {
                             throw new RuntimeException('Không lưu được ảnh Lookbook đã tải lên.');
                         }
-                        $imageUrl = 'frontend/public/uploads/lookbooks/' . $fileName;
+                        $imageUrl = '/frontend/public/uploads/lookbooks/' . $fileName;
+                    }
+
+                    $category = trim((string)($_POST['danhMuc'] ?? ''));
+                    $categoryOptions = ['Đầm & Váy', 'Áo dài truyền thống', 'Áo sơ mi & Áo kiểu', 'Quần & Chân váy', 'Vest, Blazer & Áo khoác', 'Trang phục nam', 'Trang phục trẻ em', 'Đồ bộ & Đồ ngủ', 'Đồng phục', 'Phụ kiện', 'Khác'];
+                    if (!in_array($category, $categoryOptions, true)) {
+                        throw new InvalidArgumentException('Danh mục thiết kế không hợp lệ.');
+                    }
+                    if ($category === 'Khác') {
+                        $category = trim((string)($_POST['danhMucKhac'] ?? ''));
+                        if ($category === '' || mb_strlen($category) > 100) {
+                            throw new InvalidArgumentException('Hãy nhập danh mục thiết kế khác (tối đa 100 ký tự).');
+                        }
+                    }
+
+                    $sizesInput = $_POST['sizes'] ?? [];
+                    $sizes = [];
+                    $allowedSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+                    if (is_array($sizesInput)) {
+                        foreach ($allowedSizes as $sizeCode) {
+                            $row = $sizesInput[$sizeCode] ?? null;
+                            if (!is_array($row) || empty($row['enabled'])) continue;
+                            $sizes[] = ['SizeCode' => $sizeCode];
+                        }
+                    }
+                    if ($sizes === []) {
+                        throw new InvalidArgumentException('Chọn ít nhất một size; hệ thống sẽ tự ước tính lượng vải.');
                     }
 
                     $data = [
                         'tenLookbook' => trim((string) ($_POST['tenLookbook'] ?? 'Thiết kế mới')),
                         'urlHinhAnh' => $imageUrl ?: '',
-                        'danhMuc' => (string) ($_POST['danhMuc'] ?? 'Đầm & Váy'),
-                        'maBienThe' => max(1, (int) ($_POST['maBienThe'] ?? 1)),
-                        'dinhLuong' => trim((string) ($_POST['dinhLuong'] ?? '2.0m vải')),
+                        'danhMuc' => $category,
+                        'maBienThe' => (int)($_POST['maBienThe'] ?? 0),
+                        'sizes' => $sizes,
+                        'giaCongMay' => (float)str_replace([',', ' '], '', (string)($_POST['giaCongMay'] ?? '0')),
                         'moTa' => trim((string) ($_POST['moTa'] ?? '')),
                     ];
+                    if ($data['giaCongMay'] < 0 || $data['giaCongMay'] > 100000000) {
+                        throw new InvalidArgumentException('Giá công may phải từ 0 đến 100.000.000₫ cho mỗi sản phẩm.');
+                    }
                     $this->lookbookModel->createLookbook($currentTailorId, $data);
                     $this->flash('Đã gửi bài Lookbook để Admin thẩm định.');
                     break;
@@ -174,17 +296,20 @@ class LookbookAffiliateController
                 case 'request_withdraw':
                     $rawAmount = str_replace(['.', ',', ' '], '', (string) ($_POST['soTien'] ?? '0'));
                     $amount = (float) $rawAmount;
-                    if ($amount <= 0) {
-                        throw new InvalidArgumentException('Số tiền rút phải lớn hơn 0.');
+                    if ($amount <= 100000) {
+                        throw new InvalidArgumentException('Số tiền rút mỗi lần phải lớn hơn 100.000₫.');
                     }
                     $method = (string) ($_POST['hinhThuc'] ?? 'NganHang');
                     if (!in_array($method, ['NganHang', 'MuaVaiAura'], true)) {
                         throw new InvalidArgumentException('Hình thức nhận tiền không hợp lệ.');
                     }
                     $tailor = $this->affiliateModel->getTailorProfile($currentTailorId);
+                    if ($method === 'NganHang' && (empty($tailor['NganHang']) || empty($tailor['SoTaiKhoan']))) {
+                        throw new InvalidArgumentException('Hồ sơ chưa có tài khoản ngân hàng. Vui lòng nhờ quản trị viên cập nhật trước khi rút về ngân hàng.');
+                    }
                     $recipient = $method === 'MuaVaiAura'
                         ? 'Đổi sang số dư mua vải (+10% voucher)'
-                        : (($tailor['NganHang'] ?? 'Ngân hàng') . ' - ' . ($tailor['SoTaiKhoan'] ?? 'Chưa có số tài khoản') . ' (' . mb_strtoupper((string) ($tailor['TenNV'] ?? 'Thợ may')) . ')');
+                        : (($tailor['NganHang'] ?? 'Ngân hàng') . ' - ' . ($tailor['SoTaiKhoan'] ?? 'Chưa có số tài khoản') . ' (' . mb_strtoupper((string) ($tailor['TenChuTaiKhoan'] ?? $tailor['TenNV'] ?? 'Thợ may')) . ')');
                     $result = $this->affiliateModel->createWithdrawalRequest($currentTailorId, $amount, $method, $recipient);
                     $flashType = !empty($result['success']) ? 'success' : 'error';
                     $this->flash((string) ($result['message'] ?? 'Không gửi được yêu cầu rút tiền.'), $flashType);
@@ -231,6 +356,10 @@ class LookbookAffiliateController
             $tab = 'tailor';
         }
         $query = ['module' => 'lookbook', 'tab' => $tab, 'tailor_id' => $currentTailorId];
+        $reqAcct = \App\Core\Session::requestedAccountKey();
+        if ($reqAcct !== null) {
+            $query['_as'] = $reqAcct;
+        }
         foreach (['ref', 'fabric', 'category', 'mau_sac', 'keyword'] as $key) {
             if (!empty($_GET[$key])) {
                 $query[$key] = (string) $_GET[$key];

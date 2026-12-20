@@ -35,7 +35,7 @@ class TaiKhoanModel
         $user['roles'] = $this->getRolesByMaTK((int)$user['MaTK']);
         $user['permissions'] = $this->getPermissionsByMaTK((int)$user['MaTK']);
 
-        return $user;
+        return $this->normalizeStaffRole($user);
     }
 
     public function findById(int $maTK): ?array
@@ -54,6 +54,25 @@ class TaiKhoanModel
 
         $user['roles'] = $this->getRolesByMaTK($maTK);
         $user['permissions'] = $this->getPermissionsByMaTK($maTK);
+
+        return $this->normalizeStaffRole($user);
+    }
+
+    /** Đảm bảo LoaiTK ('admin' / 'nhan_vien') luôn được giữ đúng ngay cả khi cột DB để trống. */
+    private function normalizeStaffRole(array $user): array
+    {
+        $loai = strtolower(trim((string) ($user['LoaiTK'] ?? '')));
+        $roles = array_column($user['roles'] ?? [], 'TenVaiTro');
+        $viTri = mb_strtolower((string) ($user['ViTri'] ?? ''), 'UTF-8');
+
+        if ($loai === 'admin' || $loai === 'super_admin'
+            || in_array('Super Admin', $roles, true)
+            || in_array('Admin', $roles, true)
+            || str_contains($viTri, 'quản trị')) {
+            $user['LoaiTK'] = 'admin';
+        } elseif ($loai === '') {
+            $user['LoaiTK'] = 'nhan_vien';
+        }
 
         return $user;
     }
@@ -148,7 +167,7 @@ class TaiKhoanModel
     public function activateAccount(int $maTK): bool
     {
         $sql = "UPDATE TAI_KHOAN 
-                SET TrangThai = 'Đã kích hoạt' 
+                SET TrangThai = 'Đã kích hoạt', TokenKichHoat = NULL, HanKichHoat = NULL
                 WHERE MaTK = ?";
         $stmt = $this->getDb()->prepare($sql);
         return $stmt->execute([$maTK]);

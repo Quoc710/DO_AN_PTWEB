@@ -130,9 +130,14 @@ function populateEditFabric(fabricData) {
   if (stockInput) stockInput.value = parseFloat(fabricData.SoLuongTon || 0);
   if (colorNameInput) colorNameInput.value = fabricData.MauSac || 'Be Mộc';
   if (colorHexInput) colorHexInput.value = fabricData.MaMauHex || '#e8dec8';
-  if (macroHiddenInput) macroHiddenInput.value = fabricData.HinhAnhMacro || 'linen_macroscopic_ivory.jpg';
+  if (macroHiddenInput) macroHiddenInput.value = fabricData.HinhAnhMacro || '/hinhanh/fabric-cotton-beige.jpg';
+  const previewImg = document.getElementById('fabric-macro-preview-img');
+  if (previewImg) {
+    previewImg.src = fabricData.ImageUrl || '/hinhanh/fabric-cotton-beige.jpg';
+  }
   if (macroLabel) {
-    macroLabel.textContent = 'Đang dùng: ' + (fabricData.HinhAnhMacro || 'linen_macroscopic_ivory.jpg');
+    const rawName = String(fabricData.HinhAnhMacro || '').split('/').pop() || 'Ảnh mặc định';
+    macroLabel.textContent = rawName;
   }
   if (formTitle) {
     formTitle.innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-600"></i> Chỉnh Sửa Thông Số Mẫu Vải (SKU: ' + (fabricData.MaSKU || '') + ')';
@@ -186,9 +191,13 @@ function resetFabricForm() {
   if (stockInput) stockInput.value = '350';
   if (colorNameInput) colorNameInput.value = 'Be Mộc';
   if (colorHexInput) colorHexInput.value = '#e8dec8';
-  if (macroHiddenInput) macroHiddenInput.value = 'linen_macroscopic_ivory.jpg';
+  if (macroHiddenInput) macroHiddenInput.value = '/hinhanh/fabric-cotton-beige.jpg';
+  const previewImg = document.getElementById('fabric-macro-preview-img');
+  if (previewImg) {
+    previewImg.src = '/hinhanh/fabric-cotton-beige.jpg';
+  }
   if (macroLabel) {
-    macroLabel.textContent = 'Đã chọn: linen_macroscopic_ivory.jpg (1.8MB)';
+    macroLabel.textContent = 'Ảnh mặc định';
   }
   if (formTitle) {
     formTitle.innerHTML = '<i class="fa-solid fa-pen-to-square text-slate-600"></i> Nhập Thông Số Mẫu Vải Mới Cần Đăng Tải';
@@ -239,36 +248,44 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Xử lý nút Xuất File Excel/CSV Chuẩn Odoo (#btn-export-odoo)
-  const exportBtn = document.getElementById('btn-export-odoo');
+  // Xử lý nút Xuất Báo Cáo Doanh Thu (.csv / Excel) (#btn-export-revenue)
+  const exportBtn = document.getElementById('btn-export-revenue') || document.getElementById('btn-export-odoo');
   if (exportBtn) {
     exportBtn.addEventListener('click', () => {
       const originalText = exportBtn.innerHTML;
-      const totalOrders = exportBtn.getAttribute('data-total-orders') || '142';
-      exportBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> Đang kết xuất ${totalOrders} đơn...`;
+      const totalOrders = exportBtn.getAttribute('data-total-orders') || '0';
+      exportBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> Đang xuất ${totalOrders} đơn...`;
       exportBtn.classList.add('opacity-75');
 
+      const rangeEl = document.getElementById('filter-range');
       const fromDateEl = document.getElementById('filter-from-date');
       const toDateEl = document.getElementById('filter-to-date');
       const statusEl = document.getElementById('filter-order-status');
+      const typeEl = document.getElementById('filter-order-type');
+      const paymentEl = document.getElementById('filter-payment-method');
+      const queryEl = document.getElementById('filter-revenue-q');
 
-      const params = new URLSearchParams({ action: 'exportOdoo' });
+      const params = new URLSearchParams({ module: 'admin', action: 'exportRevenue' });
+      if (rangeEl && rangeEl.value) params.set('range', rangeEl.value);
       if (fromDateEl && fromDateEl.value) params.set('from_date', fromDateEl.value);
       if (toDateEl && toDateEl.value) params.set('to_date', toDateEl.value);
       if (statusEl && statusEl.value) params.set('order_status', statusEl.value);
+      if (typeEl && typeEl.value) params.set('order_type', typeEl.value);
+      if (paymentEl && paymentEl.value) params.set('payment_method', paymentEl.value);
+      if (queryEl && queryEl.value.trim()) params.set('q', queryEl.value.trim());
 
       setTimeout(() => {
         window.location.href = getRouterUrl() + '?' + params.toString();
 
-        exportBtn.innerHTML = '<i class="fa-solid fa-check mr-2 text-emerald-400"></i> Đã tải: ODOO_EXPORT_20250520.xlsx';
+        exportBtn.innerHTML = '<i class="fa-solid fa-check mr-2 text-emerald-400"></i> Đã tải Báo Cáo Doanh Thu (.csv)';
         exportBtn.classList.remove('opacity-75');
         exportBtn.classList.add('bg-emerald-600');
 
         setTimeout(() => {
           exportBtn.innerHTML = originalText;
           exportBtn.classList.remove('bg-emerald-600');
-        }, 3500);
-      }, 800);
+        }, 3000);
+      }, 400);
     });
   }
 
@@ -308,10 +325,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const file = fileMacroInput.files[0];
         const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
         if (selectedMacroLabel) {
-          selectedMacroLabel.textContent = `Đã chọn: ${file.name} (${sizeMB}MB)`;
+          selectedMacroLabel.textContent = `${file.name} (${sizeMB}MB)`;
         }
         if (hiddenMacroInput) {
           hiddenMacroInput.value = file.name;
+        }
+        const previewImg = document.getElementById('fabric-macro-preview-img');
+        if (previewImg) {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            previewImg.src = String(ev.target.result || '');
+          };
+          reader.readAsDataURL(file);
         }
       }
     });

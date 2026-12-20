@@ -1,0 +1,24 @@
+USE QuanLyCuaHangVai;
+SET NAMES utf8mb4;
+
+-- Safe for both fresh containers and older named Docker volumes.
+SET @aura_add_labor_price = IF(
+    EXISTS (
+        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'LOOKBOOK' AND COLUMN_NAME = 'GiaCongMay'
+    ),
+    'SELECT 1',
+    'ALTER TABLE LOOKBOOK ADD COLUMN GiaCongMay DECIMAL(18,2) NOT NULL DEFAULT 0'
+);
+PREPARE aura_labor_price_stmt FROM @aura_add_labor_price;
+EXECUTE aura_labor_price_stmt;
+DEALLOCATE PREPARE aura_labor_price_stmt;
+
+SET @aura_add_height_min = IF(EXISTS(SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='LOOKBOOK_SIZE_CHART' AND COLUMN_NAME='ChieuCaoTuCm'), 'SELECT 1', 'ALTER TABLE LOOKBOOK_SIZE_CHART ADD COLUMN ChieuCaoTuCm DECIMAL(6,2) NULL');
+PREPARE aura_height_min_stmt FROM @aura_add_height_min; EXECUTE aura_height_min_stmt; DEALLOCATE PREPARE aura_height_min_stmt;
+SET @aura_add_height_max = IF(EXISTS(SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='LOOKBOOK_SIZE_CHART' AND COLUMN_NAME='ChieuCaoDenCm'), 'SELECT 1', 'ALTER TABLE LOOKBOOK_SIZE_CHART ADD COLUMN ChieuCaoDenCm DECIMAL(6,2) NULL');
+PREPARE aura_height_max_stmt FROM @aura_add_height_max; EXECUTE aura_height_max_stmt; DEALLOCATE PREPARE aura_height_max_stmt;
+SET @aura_add_weight_min = IF(EXISTS(SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='LOOKBOOK_SIZE_CHART' AND COLUMN_NAME='CanNangTuKg'), 'SELECT 1', 'ALTER TABLE LOOKBOOK_SIZE_CHART ADD COLUMN CanNangTuKg DECIMAL(6,2) NULL');
+PREPARE aura_weight_min_stmt FROM @aura_add_weight_min; EXECUTE aura_weight_min_stmt; DEALLOCATE PREPARE aura_weight_min_stmt;
+SET @aura_add_weight_max = IF(EXISTS(SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='LOOKBOOK_SIZE_CHART' AND COLUMN_NAME='CanNangDenKg'), 'SELECT 1', 'ALTER TABLE LOOKBOOK_SIZE_CHART ADD COLUMN CanNangDenKg DECIMAL(6,2) NULL');
+PREPARE aura_weight_max_stmt FROM @aura_add_weight_max; EXECUTE aura_weight_max_stmt; DEALLOCATE PREPARE aura_weight_max_stmt;

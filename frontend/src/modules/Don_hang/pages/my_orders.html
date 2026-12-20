@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Đơn hàng của tôi · Aura Fabrics</title>
+  <title>Đơn hàng của tôi · Tiệm Vải Online</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet">
@@ -15,12 +15,12 @@
     <div class="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
       <a href="/index.php?module=lookbook&tab=lookbook" class="flex items-center gap-3">
         <span class="grid h-10 w-10 place-items-center rounded-xl bg-slate-900 text-lg font-extrabold text-white">A</span>
-        <span><strong class="block text-sm">Aura Fabrics</strong><small class="text-[10px] font-semibold uppercase tracking-[.18em] text-indigo-600">Tủ đơn hàng</small></span>
+        <span><strong class="block text-sm">Tiệm Vải Online</strong><small class="text-[10px] font-semibold uppercase tracking-[.18em] text-indigo-600">Tủ đơn hàng</small></span>
       </a>
       <nav class="flex items-center gap-2 text-xs font-semibold sm:gap-4 sm:text-sm">
         <a class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" href="/index.php?module=lookbook&tab=lookbook">Cửa hàng</a>
         <a class="rounded-lg bg-slate-900 px-3 py-2 text-white" href="/index.php?module=don-hang">Đơn hàng của tôi</a>
-        <a class="hidden rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100 sm:inline-flex" href="/index.php?module=dashboard">Tài khoản</a>
+        <span id="currentAccountName" class="max-w-[110px] truncate rounded-lg bg-indigo-50 px-3 py-2 text-indigo-800 sm:max-w-[190px]" title="Tài khoản đang đăng nhập">Tài khoản khách hàng</span>
       </nav>
     </div>
   </header>
@@ -43,10 +43,9 @@
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap gap-2" id="filters">
         <button data-filter="all" class="filter-chip rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white">Tất cả</button>
-        <button data-filter="cho_thanh_toan" class="filter-chip rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:border-amber-300">Chờ thanh toán</button>
         <button data-filter="dang_xu_ly" class="filter-chip rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:border-blue-300">Đang xử lý</button>
+        <button data-filter="da_van_chuyen" class="filter-chip rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:border-cyan-300">Đã vận chuyển</button>
         <button data-filter="dang_giao" class="filter-chip rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:border-violet-300">Đang giao</button>
-        <button data-filter="da_thanh_toan" class="filter-chip rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:border-emerald-300">Đã thanh toán</button>
         <button data-filter="da_giao" class="filter-chip rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:border-emerald-300">Đã giao</button>
         <button data-filter="da_huy" class="filter-chip rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:border-rose-300">Đã hủy</button>
       </div>
@@ -77,6 +76,7 @@
     const statuses = {
       cho_thanh_toan:['Chờ thanh toán','bg-amber-50 text-amber-800 border-amber-200'],
       dang_xu_ly:['Đang xử lý','bg-blue-50 text-blue-800 border-blue-200'],
+      da_van_chuyen:['Đã vận chuyển','bg-cyan-50 text-cyan-800 border-cyan-200'],
       dang_giao:['Đang giao','bg-violet-50 text-violet-800 border-violet-200'],
       da_thanh_toan:['Đã thanh toán','bg-emerald-50 text-emerald-800 border-emerald-200'],
       hoan_tat:['Hoàn tất','bg-emerald-50 text-emerald-800 border-emerald-200'],
@@ -85,8 +85,50 @@
     };
     let orders = [], activeFilter = 'all';
     const list = document.getElementById('ordersList');
+    function setAccountName(user) {
+      const name = user && (user.TenKH || user.TenNV || user.TenTK || user.Email);
+      const target = document.getElementById('currentAccountName');
+      if (target && name) {
+        target.textContent = name;
+        target.title = name;
+      }
+    }
+    async function loadCurrentAccountName() {
+      let cachedUser = null;
+      try { cachedUser = JSON.parse(localStorage.getItem('aura_user') || 'null'); } catch (error) {}
+      setAccountName(cachedUser);
+      const token = localStorage.getItem('aura_token');
+      if (!token) return;
+      try {
+        const response = await fetch('/api/tai-khoan/me', {
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json', Authorization: 'Bearer ' + token }
+        });
+        const result = await response.json();
+        if (!response.ok || result.status !== 'success' || !result.data || localStorage.getItem('aura_token') !== token) return;
+        setAccountName(result.data);
+        localStorage.setItem('aura_user', JSON.stringify({ ...cachedUser, ...result.data }));
+        if (result.data.token) localStorage.setItem('aura_token', result.data.token);
+      } catch (error) {}
+    }
+    function progressMarkup(status) {
+      if (status === 'da_huy') return '<div class="border-t border-slate-100 px-5 py-4"><span class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700"><span class="material-symbols-outlined text-base">cancel</span>Đơn hàng đã hủy</span></div>';
+      const steps = ['Chờ xử lý', 'Đã vận chuyển', 'Đang giao hàng', 'Đã giao hàng'];
+      const current = ['da_giao','hoan_tat'].includes(status) ? 3
+        : status === 'dang_giao' ? 2
+        : status === 'da_van_chuyen' ? 1
+        : 0;
+      return `<div class="border-t border-slate-100 px-5 py-5"><div class="grid grid-cols-4">${steps.map((label, index) => {
+        const complete = index < current;
+        const active = index === current;
+        const marker = complete || active ? 'bg-indigo-600 text-white ring-4 ring-indigo-100' : 'bg-slate-100 text-slate-400';
+        const text = complete || active ? 'text-indigo-700 font-bold' : 'text-slate-400';
+        const connector = index < 3 ? `<span class="absolute left-1/2 top-3 h-0.5 w-full ${index < current ? 'bg-indigo-500' : 'bg-slate-200'}"></span>` : '';
+        return `<div class="relative flex flex-col items-center text-center">${connector}<span class="relative z-10 grid h-6 w-6 place-items-center rounded-full ${marker}">${complete ? '<span class="material-symbols-outlined text-sm">check</span>' : active ? '<span class="h-2 w-2 rounded-full bg-white"></span>' : '<span class="h-1.5 w-1.5 rounded-full bg-current"></span>'}</span><span class="mt-2 px-0.5 text-[9px] leading-4 sm:text-[11px] ${text}">${label}</span></div>`;
+      }).join('')}</div></div>`;
+    }
     function render() {
-      const visible = orders.filter(order => activeFilter === 'all' || order.TrangThai === activeFilter || (activeFilter === 'da_thanh_toan' && order.TrangThai === 'hoan_tat'));
+      const visible = orders.filter(order => activeFilter === 'all' || (activeFilter === 'da_giao' && order.TrangThai === 'hoan_tat') || order.TrangThai === activeFilter);
       document.getElementById('orderCount').textContent = orders.length;
       document.getElementById('emptyOrders').classList.toggle('hidden', visible.length !== 0);
       list.classList.toggle('hidden', visible.length === 0);
@@ -94,15 +136,18 @@
         const [label, badge] = statuses[order.TrangThai] || ['Đang cập nhật','bg-slate-100 text-slate-700 border-slate-200'];
         const date = order.NgayTao ? new Date(String(order.NgayTao).replace(' ','T')).toLocaleString('vi-VN') : '—';
         const items = Array.isArray(order.items) ? order.items : [];
-        const totalMeters = items.reduce((sum, item) => sum + (Number(item.SoMet) || 0), 0);
+        const totalMeters = items.filter(item => item.LoaiHang !== 'cong_may').reduce((sum, item) => sum + (Number(item.SoMet) || 0), 0);
+        const isTailoring = order.LoaiDon === 'dat_may';
+        const orderLabel = isTailoring ? 'Đặt may thành phẩm' : 'Mua vải';
+        const visibleStatus = isTailoring && order.TrangThai === 'dang_xu_ly' ? 'Đang may' : (isTailoring && order.TrangThai === 'da_van_chuyen' ? 'Hoàn tất may · chờ giao' : (isTailoring && order.TrangThai === 'dang_giao' ? 'Hoàn tất may · đang giao' : label));
         return `<article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4">
-            <div><div class="flex flex-wrap items-center gap-2"><strong class="font-mono text-sm">#${escapeHtml(order.MaDon)}</strong><span class="rounded-full border px-2.5 py-1 text-[10px] font-bold ${badge}">${label}</span></div><p class="mt-1 text-[11px] text-slate-500">Đặt lúc ${escapeHtml(date)}</p></div>
+            <div><div class="flex flex-wrap items-center gap-2"><strong class="font-mono text-sm">#${escapeHtml(order.MaDon)}</strong><span class="rounded-full border px-2.5 py-1 text-[10px] font-bold ${badge}">${visibleStatus}</span><span class="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-700">${orderLabel}${isTailoring && order.SizeCode ? ' · size '+escapeHtml(order.SizeCode) : ''}</span></div><p class="mt-1 text-[11px] text-slate-500">Đặt lúc ${escapeHtml(date)}</p></div>
             <div class="text-right"><small class="block text-[10px] uppercase tracking-wider text-slate-400">Tổng thanh toán</small><strong class="text-lg text-slate-900">${money(order.TongThanhToan)}</strong></div>
           </div>
           <div class="grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-center">
-            <div class="min-w-0"><div class="flex items-center gap-2 text-xs font-semibold text-slate-700"><span class="material-symbols-outlined text-indigo-600">inventory_2</span>${items.length} mặt hàng · ${totalMeters.toLocaleString('vi-VN')} m vải</div>
-              <p class="mt-2 truncate text-xs text-slate-500">${items.map(item => `${escapeHtml(item.TenSP)} (${Number(item.SoMet)||0}m)`).join(' · ') || 'Chưa có chi tiết sản phẩm'}</p>
+            <div class="min-w-0"><div class="flex items-center gap-2 text-xs font-semibold text-slate-700"><span class="material-symbols-outlined text-indigo-600">inventory_2</span>${items.length} dòng hàng${totalMeters ? ' · '+totalMeters.toLocaleString('vi-VN')+' m vải' : ''}</div>
+              <p class="mt-2 text-xs text-slate-600">${items.map(item => `${escapeHtml(item.TenSP)} (${Number(item.SoLuong)||Number(item.SoMet)||0} ${escapeHtml(item.DonViTinh || (item.LoaiHang === 'cong_may' ? 'bộ' : 'm'))} · ${money(item.ThanhTien)})`).join(' · ') || 'Chưa có chi tiết sản phẩm'}</p>
               <div class="mt-3 flex flex-wrap gap-2"><span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-semibold text-indigo-700"><span class="material-symbols-outlined text-sm">local_shipping</span>${escapeHtml(shipping[order.MaVanChuyen] || 'Tiêu chuẩn')} · ${money(order.PhiVanChuyen)}</span><span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600"><span class="material-symbols-outlined text-sm">${order.PhuongThucThanhToan === 'cod' ? 'payments' : 'qr_code_2'}</span>${order.PhuongThucThanhToan === 'cod' ? 'Thanh toán khi nhận' : 'VietQR'}</span></div>
             </div>
             <div class="flex flex-wrap gap-2 sm:justify-end">
@@ -110,6 +155,7 @@
               <a href="/index.php?module=success&code=${encodeURIComponent(order.MaDon)}" class="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 hover:border-slate-400 hover:bg-slate-50">Chi tiết đơn<span class="material-symbols-outlined text-base">arrow_forward</span></a>
             </div>
           </div>
+          ${progressMarkup(order.TrangThai)}
         </article>`;
       }).join('');
     }
@@ -159,6 +205,7 @@
       render();
     });
     document.getElementById('refreshOrders').addEventListener('click', loadOrders);
+    loadCurrentAccountName();
     loadOrders();
     window.setInterval(loadOrders, 60000);
   })();

@@ -53,6 +53,7 @@ backend/storage/mail_logs/*
 !backend/storage/mail_logs/.gitkeep
 backend/storage/cache/*
 !backend/storage/cache/.gitkeep
+backend/storage/private/
 !backend/storage/logs/.gitkeep
 
 # 5. OS & Temporary files (Hệ điều hành & file tạm thời)

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <title>Tiệm Vải Online - Đăng ký tài khoản</title>
+  <script src="/frontend/public/assets/js/tab-session.js?v=20261213"></script>
+  <link href="https://fonts.googleapis.com" rel="preconnect" />
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+    rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["Be Vietnam Pro", "sans-serif"],
+            mono: ["JetBrains Mono", "monospace"]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+
+<body class="bg-[#f8fafc] font-sans text-slate-900 min-h-screen flex items-center justify-center p-4">
+  <main class="w-full max-w-md">
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-lg overflow-hidden">
+      <div class="p-7 sm:p-8">
+        <!-- Header -->
+        <div class="flex items-center justify-between mb-6">
+          <a href="/index.php?module=storefront" class="flex items-center gap-2.5 group">
+            <span class="w-8 h-8 rounded-xl bg-slate-900 text-white font-extrabold text-xs flex items-center justify-center group-hover:bg-indigo-600 transition">TV</span>
+            <span class="text-xs font-extrabold uppercase tracking-[0.16em] text-slate-900">TIỆM VẢI ONLINE</span>
+          </a>
+          <a href="/index.php?module=storefront"
+             class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+            <span class="material-symbols-outlined text-[15px]">arrow_back</span>
+            <span>Cửa hàng</span>
+          </a>
+        </div>
+
+        <!-- Tiêu đề -->
+        <div class="mb-5">
+          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight" id="reg-title">Đăng ký tài khoản</h1>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed" id="reg-subtitle">
+            Chọn loại tài khoản bạn muốn đăng ký để bắt đầu cùng Tiệm Vải Online.
+          </p>
+        </div>
+
+        <!-- Chọn loại tài khoản đăng ký (2 thẻ trực quan, dễ hiểu) -->
+        <div class="mb-5">
+          <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Bạn đăng ký với vai trò:</span>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="role-kh" onclick="selectRole('kh')"
+                    class="text-left rounded-xl border-2 border-slate-900 bg-slate-900/5 p-3 transition">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                <span class="material-symbols-outlined text-[18px] text-indigo-600">shopping_bag</span>
+                <span>Khách hàng</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1 leading-snug">Mua vải cắt lẻ/sỉ &amp; đặt may đo</p>
+            </button>
+            <button type="button" id="role-aff" onclick="selectRole('aff')"
+                    class="text-left rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 p-3 transition">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                <span class="material-symbols-outlined text-[18px] text-emerald-600">content_cut</span>
+                <span>Thợ may</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1 leading-snug">Đăng Lookbook &amp; nhận hoa hồng</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- Banner lỗi -->
+        <div class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-start gap-2.5 mb-5 transition-opacity duration-200"
+             id="error-banner" style="opacity: 0;">
+          <span class="material-symbols-outlined text-rose-600 text-[18px] leading-none mt-0.5">error</span>
+          <div class="flex-1 text-xs text-rose-700 font-medium leading-snug" id="error-text">Lỗi.</div>
+          <button class="text-rose-500 hover:text-rose-800" onclick="dismissError()" type="button">
+            <span class="material-symbols-outlined text-[16px] leading-none">close</span>
+          </button>
+        </div>
+
+        <!-- Banner thành công -->
+        <div class="hidden bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl p-3 flex items-start gap-2.5 mb-5 text-xs font-medium transition-opacity duration-200"
+             id="success-banner" style="opacity: 0;">
+          <span class="material-symbols-outlined text-emerald-600 text-[18px] leading-none mt-0.5">check_circle</span>
+          <div id="success-text" class="flex-1 leading-snug">Thành công!</div>
+          <button class="text-emerald-600 hover:text-emerald-900" onclick="dismissSuccess()" type="button">
+            <span class="material-symbols-outlined text-[16px] leading-none">close</span>
+          </button>
+        </div>
+
+        <!-- Form Đăng ký -->
+        <form class="flex flex-col gap-3.5" id="register-form" novalidate onsubmit="handleRegisterSubmit(event); return false;">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="input-name">
+              Họ và tên <span class="text-rose-500">*</span>
+            </label>
+            <input class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:outline-none px-3.5 py-2.5 text-sm text-slate-900 transition"
+                   id="input-name" placeholder="Nguyễn Văn A" autocomplete="name" required type="text" />
+          </div>
+
+          <div class="hidden" id="field-sdt">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="input-sdt">
+              Số điện thoại liên hệ (Zalo / Nhận đơn may) <span class="text-rose-500">*</span>
+            </label>
+            <input class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:outline-none px-3.5 py-2.5 text-sm text-slate-900 transition"
+                   id="input-sdt" placeholder="0909 123 456" autocomplete="tel" type="tel" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="input-email">
+              Email <span class="text-rose-500">*</span>
+            </label>
+            <input class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:outline-none px-3.5 py-2.5 text-sm text-slate-900 transition"
+                   id="input-email" placeholder="ban@email.com" autocomplete="email" required type="email" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="input-password">
+              Mật khẩu <span class="text-rose-500">*</span>
+            </label>
+            <div class="relative flex items-center">
+              <input class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:outline-none pl-3.5 pr-10 py-2.5 text-sm font-mono text-slate-900 transition"
+                     id="input-password" placeholder="Tối thiểu 8 ký tự" autocomplete="new-password" required type="password" />
+              <button aria-label="Ẩn hiện mật khẩu"
+                      class="absolute right-3 text-slate-400 hover:text-slate-800 flex items-center justify-center p-0.5 transition"
+                      onclick="togglePasswordVisibility('input-password', 'pwd-icon-1')" type="button">
+                <span class="material-symbols-outlined text-[19px] leading-none" id="pwd-icon-1">visibility_off</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="input-password-confirm">
+              Nhập lại mật khẩu <span class="text-rose-500">*</span>
+            </label>
+            <div class="relative flex items-center">
+              <input class="w-full rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-slate-900 focus:outline-none pl-3.5 pr-10 py-2.5 text-sm font-mono text-slate-900 transition"
+                     id="input-password-confirm" placeholder="Nhập lại mật khẩu" autocomplete="new-password" required type="password" />
+              <button aria-label="Ẩn hiện mật khẩu"
+                      class="absolute right-3 text-slate-400 hover:text-slate-800 flex items-center justify-center p-0.5 transition"
+                      onclick="togglePasswordVisibility('input-password-confirm', 'pwd-icon-2')" type="button">
+                <span class="material-symbols-outlined text-[19px] leading-none" id="pwd-icon-2">visibility_off</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="aff-note" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-[11px] text-emerald-900 leading-relaxed">
+            <strong>Quy trình duyệt Thợ may (2 bước):</strong> Bạn xác thực email trước → Hồ sơ tự động gửi Admin xét duyệt → Nhận mail kích hoạt và vào Cổng Thợ May.
+          </div>
+
+          <button class="w-full mt-2 py-3 px-4 bg-slate-900 hover:bg-indigo-600 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  id="submit-button" type="submit">
+            <span id="submit-text">Tạo tài khoản Khách hàng</span>
+            <span class="material-symbols-outlined text-[18px] leading-none">arrow_forward</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Chân trang dẫn về trang Đăng nhập riêng -->
+      <div class="bg-slate-50 border-t border-slate-100 px-8 py-5 text-center space-y-2.5">
+        <p class="text-xs text-slate-600">
+          Đã có tài khoản?
+          <a href="/index.php?module=auth" class="font-extrabold text-indigo-600 hover:text-indigo-800 hover:underline ml-1">
+            Đăng nhập ngay &rarr;
+          </a>
+        </p>
+        <div class="flex items-center justify-center gap-2.5 text-[10px] font-mono text-slate-400 tracking-wider">
+          <span>TIỆM VẢI ONLINE</span>
+          <span>&bull;</span>
+          <span>256-BIT SSL</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const API_BASE = '';
+    let selectedRole = 'kh'; // 'kh' | 'aff'
+
+    function selectRole(role) {
+      selectedRole = role === 'aff' ? 'aff' : 'kh';
+      dismissError(true);
+      dismissSuccess(true);
+
+      const btnKH = document.getElementById('role-kh');
+      const btnAff = document.getElementById('role-aff');
+      const fieldSdt = document.getElementById('field-sdt');
+      const affNote = document.getElementById('aff-note');
+      const submitText = document.getElementById('submit-text');
+
+      if (selectedRole === 'kh') {
+        btnKH.className = 'text-left rounded-xl border-2 border-slate-900 bg-slate-900/5 p-3 transition';
+        btnAff.className = 'text-left rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 p-3 transition';
+        fieldSdt.classList.add('hidden');
+        affNote.classList.add('hidden');
+        submitText.textContent = 'Tạo tài khoản Khách hàng';
+      } else {
+        btnAff.className = 'text-left rounded-xl border-2 border-emerald-600 bg-emerald-50/60 p-3 transition';
+        btnKH.className = 'text-left rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 p-3 transition';
+        fieldSdt.classList.remove('hidden');
+        affNote.classList.remove('hidden');
+        submitText.textContent = 'Gửi đăng ký Đối tác Thợ may';
+      }
+    }
+
+    function togglePasswordVisibility(inputId, iconId) {
+      const inp = document.getElementById(inputId);
+      const ic = document.getElementById(iconId);
+      if (!inp || !ic) return;
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      ic.textContent = inp.type === 'password' ? 'visibility_off' : 'visibility';
+    }
+
+    let errorDismissTimeout = null;
+    let successDismissTimeout = null;
+
+    function showError(msg) {
+      clearTimeout(errorDismissTimeout); clearTimeout(successDismissTimeout);
+      dismissSuccess(true);
+      const banner = document.getElementById('error-banner');
+      const text = document.getElementById('error-text');
+      if (banner && text) {
+        text.innerHTML = msg;
+        banner.classList.remove('hidden');
+        requestAnimationFrame(() => { banner.style.opacity = '1'; });
+      }
+    }
+
+    function dismissError(immediate = false) {
+      clearTimeout(errorDismissTimeout);
+      const banner = document.getElementById('error-banner');
+      if (!banner) return;
+      if (immediate) { banner.style.opacity = '0'; banner.classList.add('hidden'); }
+      else { banner.style.opacity = '0'; errorDismissTimeout = setTimeout(() => banner.classList.add('hidden'), 200); }
+    }
+
+    function showSuccess(html) {
+      clearTimeout(errorDismissTimeout); clearTimeout(successDismissTimeout);
+      dismissError(true);
+      const banner = document.getElementById('success-banner');
+      const text = document.getElementById('success-text');
+      if (banner && text) {
+        text.innerHTML = html;
+        banner.classList.remove('hidden');
+        requestAnimationFrame(() => { banner.style.opacity = '1'; });
+      }
+    }
+
+    function dismissSuccess(immediate = false) {
+      clearTimeout(successDismissTimeout);
+      const banner = document.getElementById('success-banner');
+      if (!banner) return;
+      if (immediate) { banner.style.opacity = '0'; banner.classList.add('hidden'); }
+      else { banner.style.opacity = '0'; successDismissTimeout = setTimeout(() => banner.classList.add('hidden'), 200); }
+    }
+
+    async function handleRegisterSubmit(event) {
+      if (event) event.preventDefault();
+      const submitBtn = document.getElementById('submit-button');
+      const submitText = document.getElementById('submit-text');
+      const fullname = document.getElementById('input-name').value.trim();
+      const email = document.getElementById('input-email').value.trim();
+      const password = document.getElementById('input-password').value;
+      const confirmPwd = document.getElementById('input-password-confirm').value;
+      const sdt = document.getElementById('input-sdt').value.trim();
+
+      if (!fullname) return showError('Vui lòng nhập họ và tên.');
+      if (selectedRole === 'aff' && !sdt) return showError('Vui lòng nhập số điện thoại liên hệ cho tài khoản Thợ may.');
+      if (!email || !email.includes('@')) return showError('Vui lòng nhập địa chỉ Email hợp lệ.');
+      if (password.length < 8) return showError('Mật khẩu phải có ít nhất 8 ký tự.');
+      if (password !== confirmPwd) return showError('Mật khẩu nhập lại chưa khớp.');
+
+      const origText = submitText.textContent;
+      submitBtn.disabled = true;
+      submitText.textContent = 'Đang gửi đăng ký...';
+
+      try {
+        const endpoint = selectedRole === 'aff'
+          ? `${API_BASE}/api/tai-khoan/register/affiliate`
+          : `${API_BASE}/api/tai-khoan/register/khach-hang`;
+        const payload = selectedRole === 'aff'
+          ? { tenKH: fullname, email, password, sdt }
+          : { tenKH: fullname, email, password };
+
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || data.status === 'error') {
+          throw new Error(data.message || 'Đăng ký không thành công.');
+        }
+
+        const sentReal = data.data?.sent_real === true;
+        const safeEmail = email.replace(/[&<>"']/g, '');
+        const activationLink = typeof data.data?.activation_link === 'string'
+          ? data.data.activation_link.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
+          : '';
+
+        if (selectedRole === 'aff') {
+          const verifyNotice = sentReal
+            ? `<div class="mt-1 text-xs">Hệ thống đã gửi <strong>email xác thực</strong> tới <strong>${safeEmail}</strong> (kiểm tra cả mục Spam). Sau khi xác thực email, hồ sơ sẽ tự động gửi Admin xét duyệt!</div>`
+            : `<div class="mt-1 text-xs">Chưa gửi được email qua SMTP. Liên kết xác thực thử nghiệm: <a class="underline font-bold break-all" href="${activationLink}">Xác thực email Thợ may</a></div>`;
+          showSuccess(`<div><strong>Đăng ký Thợ may thành công! (Bước 1/2: Xác thực email)</strong></div>${verifyNotice}`);
+        } else {
+          const activationNotice = sentReal
+            ? `<div class="mt-1 text-xs">Email kích hoạt đã được gửi tới <strong>${safeEmail}</strong>. Vui lòng kiểm tra hộp thư (kể cả Spam) để kích hoạt tài khoản.</div>`
+            : `<div class="mt-1 text-xs">Chưa gửi được email qua SMTP. Liên kết kích hoạt thử nghiệm: <a class="underline font-bold break-all" href="${activationLink}">Mở liên kết kích hoạt</a></div>`;
+          showSuccess(`<div><strong>Đăng ký tài khoản Khách hàng thành công!</strong></div>${activationNotice}`);
+        }
+
+        document.getElementById('input-password').value = '';
+        document.getElementById('input-password-confirm').value = '';
+      } catch (err) {
+        showError(err.message || 'Lỗi kết nối máy chủ.');
+      } finally {
+        submitBtn.disabled = false;
+        submitText.textContent = origText;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('role') === 'aff' || params.get('role') === 'tailor') {
+        selectRole('aff');
+      }
+    });
+  </script>
+</body>
+
+</html>

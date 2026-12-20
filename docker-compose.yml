@@ -5,9 +5,13 @@ services:
       context: .
       dockerfile: Dockerfile.frontend
     ports:
-      - "8082:80"
+      - "8092:80"
+    env_file:
+      - .env.docker.local
+      - .env.smtp.local
     volumes:
       - ./:/var/www/html
+      - backend_vendor:/var/www/html/backend/vendor
     environment: &app-env
       DB_DRIVER: mysql
       DB_HOST: mysql
@@ -15,21 +19,11 @@ services:
       DB_NAME: QuanLyCuaHangVai
       DB_USER: root
       DB_PASS: ${MYSQL_ROOT_PASSWORD:-root}
-      APP_URL: ${APP_URL:-http://localhost:8082}
+      APP_URL: ${APP_URL:-http://localhost:8092}
       MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
       MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_USER: ${MAIL_USER:-}
-      MAIL_PASS: ${MAIL_PASS:-}
-      MAIL_FROM: ${MAIL_FROM:-}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-AURA MINIMAL}
-      # Cấu hình ngân hàng nhận thanh toán VietQR
-      BANK_ID: ${BANK_ID:-}
-      BANK_NAME: ${BANK_NAME:-}
-      BANK_ACCOUNT: ${BANK_ACCOUNT:-}
-      BANK_ACCOUNT_NAME: ${BANK_ACCOUNT_NAME:-}
-      BANK_QR_TEMPLATE: ${BANK_QR_TEMPLATE:-compact2}
-      BANK_WEBHOOK_KEY: ${BANK_WEBHOOK_KEY:-aura-demo-key}
-      PAYMENT_DEMO_CONFIRM: ${PAYMENT_DEMO_CONFIRM:-true}
+      # Cấu hình ngân hàng lấy từ .env.docker.local để tránh ghi đè giá trị rỗng.
     depends_on:
       mysql:
         condition: service_healthy
@@ -40,8 +34,12 @@ services:
       dockerfile: Dockerfile.backend
     ports:
       - "8002:80"
+    env_file:
+      - .env.docker.local
+      - .env.smtp.local
     volumes:
       - ./:/var/www/html
+      - backend_vendor:/var/www/html/backend/vendor
     environment: *app-env
     depends_on:
       mysql:
@@ -52,8 +50,12 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     command: ["/bin/sh", "-c", "while true; do php /var/www/html/backend/scripts/auto_confirm_deliveries.php || true; sleep 60; done"]
+    env_file:
+      - .env.docker.local
+      - .env.smtp.local
     volumes:
       - ./:/var/www/html
+      - backend_vendor:/var/www/html/backend/vendor
     environment: *app-env
     depends_on:
       mysql:
@@ -63,7 +65,7 @@ services:
   phpmyadmin:
     image: phpmyadmin:5.2-apache
     ports:
-      - "8083:80"
+      - "8093:80"
     environment:
       PMA_HOST: mysql
       PMA_PORT: 3306
@@ -87,6 +89,9 @@ services:
       - ./backend/database/migrations/20261104_lookbook_affiliate_seed.sql:/docker-entrypoint-initdb.d/03-lookbook-affiliate-seed.sql:ro
       - ./backend/database/migrations/add_auth_tables.sql:/docker-entrypoint-initdb.d/04-auth-tables.sql:ro
       - ./backend/database/migrations/20261108_gio_hang_thanh_toan.sql:/docker-entrypoint-initdb.d/05-cart-checkout.sql:ro
+      - ./backend/database/migrations/20261208_remove_legacy_affiliate_codes.sql:/docker-entrypoint-initdb.d/06-remove-legacy-affiliate-codes.sql:ro
+      - ./backend/database/migrations/20261209_lookbook_size_chart.sql:/docker-entrypoint-initdb.d/07-lookbook-size-chart.sql:ro
+      - ./backend/database/migrations/20261210_tailoring_orders.sql:/docker-entrypoint-initdb.d/08-tailoring-orders.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
@@ -95,3 +100,4 @@ services:
 
 volumes:
   mysql_data:
+  backend_vendor:

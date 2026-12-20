@@ -23,7 +23,8 @@ $projectRootDir = dirname(__DIR__, 5);
 <head>
   <meta charset="utf-8" />
   <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-  <title>Aura Admin Portal - Phân hệ Điều hành &amp; Quản trị Web</title>
+  <title>Tiệm Vải Online — Quản trị &amp; Điều hành</title>
+  <script src="<?= htmlspecialchars($assetsUrl, ENT_QUOTES, 'UTF-8') ?>/js/tab-session.js?v=<?= @filemtime($projectRootDir . '/frontend/public/assets/js/tab-session.js') ?: 1 ?>"></script>
   <!-- Tailwind CSS CDN with Plugins -->
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <!-- Tailwind Configuration for Light Theme matching inspiration -->
@@ -77,56 +78,38 @@ $projectRootDir = dirname(__DIR__, 5);
     data-purpose="top-navigation">
     <!-- Brand & Section Breadcrumb -->
     <div class="flex items-center space-x-6">
-      <div class="flex items-center space-x-3">
+      <div class="flex items-center space-x-3 shrink-0">
         <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center font-bold text-white shadow-sm">
           <i class="fa-solid fa-shapes text-sm"></i>
         </div>
         <div>
           <div class="flex items-center space-x-1.5">
-            <span class="font-bold tracking-tight text-sm text-slate-900 uppercase">AURA</span>
-            <span class="text-xs text-slate-500 font-medium">PORTAL</span>
+            <span class="font-bold tracking-tight text-sm text-slate-900 uppercase">TIỆM VẢI ONLINE</span>
           </div>
-          <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wider block -mt-0.5">Phân hệ điều
-            hành</span>
+          <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wider block -mt-0.5 whitespace-nowrap">Phân hệ điều hành</span>
         </div>
       </div>
-      <div class="hidden md:flex items-center text-xs text-slate-400 space-x-2 pl-6 border-l border-slate-200">
-        <span class="text-slate-500">SYS.MONITOR / VẬN HÀNH THỜI GIAN THỰC</span>
-        <span class="text-slate-300">/</span>
-        <span class="text-slate-700 font-medium">Module 4: Quản trị Vải &amp; Đồng bộ Odoo</span>
-      </div>
     </div>
-    <nav class="hidden xl:flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" aria-label="Phân hệ website">
-      <a href="<?= htmlspecialchars($routerUrl, ENT_QUOTES, 'UTF-8') ?>" class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white"><i class="fa-solid fa-gauge-high mr-1.5"></i>Trung tâm Admin</a>
-      <a href="<?= htmlspecialchars($routerUrl, ENT_QUOTES, 'UTF-8') ?>#don-hang-online" class="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900"><i class="fa-solid fa-truck-fast mr-1.5"></i>Đơn online</a>
-      <a href="<?= htmlspecialchars($routerUrl, ENT_QUOTES, 'UTF-8') ?>?module=lookbook&amp;tab=tailor" class="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900"><i class="fa-solid fa-scissors mr-1.5"></i>Cổng Thợ May</a>
-      <a href="<?= htmlspecialchars($routerUrl, ENT_QUOTES, 'UTF-8') ?>?module=lookbook&amp;tab=lookbook" class="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900"><i class="fa-solid fa-images mr-1.5"></i>Lookbook Khách Hàng</a>
+    <nav class="hidden lg:flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 shrink-0" aria-label="Phân hệ website">
+      <a href="<?= htmlspecialchars($routerUrl, ENT_QUOTES, 'UTF-8') ?>?module=storefront" class="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900"><i class="fa-solid fa-store mr-1.5"></i>Cửa hàng vải</a>
+      <a href="<?= htmlspecialchars($routerUrl, ENT_QUOTES, 'UTF-8') ?>?module=admin&amp;section=admin-overview" data-admin-nav="admin-overview" class="whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white"><i class="fa-solid fa-gauge-high mr-1.5"></i>Trung tâm Admin</a>
+      <a href="<?= htmlspecialchars($routerUrl, ENT_QUOTES, 'UTF-8') ?>?module=lookbook&amp;tab=lookbook" class="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900"><i class="fa-solid fa-images mr-1.5"></i>Lookbook Khách Hàng</a>
     </nav>
     <!-- Quick Status & Profile Area -->
-    <div class="flex items-center space-x-5">
-      <!-- Odoo Sync Pulse Badge -->
-      <div
-        class="hidden sm:flex items-center space-x-2 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-full text-xs">
-        <span class="relative flex h-2 w-2">
-          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-        </span>
-        <span class="text-emerald-700 font-medium text-[11px]">Đồng bộ Odoo: Sẵn sàng</span>
-      </div>
+    <div class="flex items-center space-x-3 shrink-0">
       <!-- Live Clock -->
       <div
-        class="hidden lg:flex items-center space-x-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg">
+        class="hidden md:flex items-center space-x-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg whitespace-nowrap">
         <i class="fa-regular fa-clock text-slate-400 text-xs"></i>
-        <span class="text-slate-600 font-mono text-[11px]">Cập nhật: <strong class="font-semibold text-slate-800"
+        <span class="text-slate-600 font-mono text-[11px]">Thời gian: <strong class="font-semibold text-slate-800"
             id="live-clock">--:--:--</strong></span>
       </div>
       <!-- Action Buttons (Thông báo & Bộ lọc / Cài đặt nhanh) -->
       <?php
-      $notifSpamCount = (int) ($reviewCounts['spam'] ?? 0);
       $notifLowStockCount = (int) ($stats['ton_kho_canh_bao'] ?? 0);
       $notifReadyOrdersCount = (int) ($stats['don_cho_duyet'] ?? 0);
       $notifActiveVouchersCount = isset($vouchers) ? count($vouchers) : 0;
-      $totalUnreadNotifs = ($notifSpamCount > 0 ? 1 : 0) + ($notifLowStockCount > 0 ? 1 : 0) + ($notifReadyOrdersCount > 0 ? 1 : 0);
+      $totalUnreadNotifs = ($notifLowStockCount > 0 ? 1 : 0) + ($notifReadyOrdersCount > 0 ? 1 : 0);
       ?>
       <div class="relative flex items-center space-x-2" id="header-actions-container">
         <!-- Button 1: Thông báo hệ thống -->
@@ -162,27 +145,7 @@ $projectRootDir = dirname(__DIR__, 5);
             </div>
 
             <div class="divide-y divide-slate-100 max-h-80 overflow-y-auto text-xs">
-              <!-- Thông báo 1: Cảnh báo Spam đánh giá -->
-              <a class="notif-item flex items-start space-x-3 p-3.5 hover:bg-slate-50 transition cursor-pointer bg-rose-50/30"
-                data-notif-target="kiem-duyet-danh-gia" href="#kiem-duyet-danh-gia">
-                <div
-                  class="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <i class="fa-solid fa-shield-virus text-xs"></i>
-                </div>
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center justify-between">
-                    <p class="font-semibold text-slate-900">Cảnh báo Spam Bình luận</p>
-                    <span class="notif-unread-dot w-2 h-2 rounded-full bg-rose-500 flex-shrink-0"></span>
-                  </div>
-                  <p class="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                    Phát hiện <strong class="text-rose-600"><?= $notifSpamCount ?> đánh giá</strong> chứa link rác / từ
-                    ngữ vi phạm cần kiểm duyệt ngay.
-                  </p>
-                  <span class="text-[10px] text-slate-400 mt-1 block">Mục 4 • Kiểm duyệt đánh giá</span>
-                </div>
-              </a>
-
-              <!-- Thông báo 2: Cảnh báo tồn kho vải -->
+              <!-- Thông báo 1: Cảnh báo tồn kho vải -->
               <a class="notif-item flex items-start space-x-3 p-3.5 hover:bg-slate-50 transition cursor-pointer bg-amber-50/20"
                 data-notif-target="quan-ly-vai" href="#quan-ly-vai">
                 <div
@@ -202,23 +165,22 @@ $projectRootDir = dirname(__DIR__, 5);
                 </div>
               </a>
 
-              <!-- Thông báo 3: Đơn hàng chờ xuất Odoo -->
+              <!-- Thông báo 3: Đơn hàng đang xử lý / vận chuyển -->
               <a class="notif-item flex items-start space-x-3 p-3.5 hover:bg-slate-50 transition cursor-pointer"
-                data-notif-target="dong-bo-odoo" href="#dong-bo-odoo">
+                data-notif-target="don-hang-online" href="#don-hang-online">
                 <div
                   class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <i class="fa-solid fa-file-excel text-xs"></i>
+                  <i class="fa-solid fa-truck-fast text-xs"></i>
                 </div>
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center justify-between">
-                    <p class="font-semibold text-slate-900">Đồng bộ Đơn hàng Odoo ERP</p>
+                    <p class="font-semibold text-slate-900">Đơn hàng online đang xử lý</p>
                     <span class="notif-unread-dot w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0"></span>
                   </div>
                   <p class="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                    Có <strong class="text-emerald-700"><?= $notifReadyOrdersCount ?> đơn hàng</strong> đã xác nhận, sẵn
-                    sàng kết xuất file <code class="font-mono text-[10px]">sales.order</code>.
+                    Hiện có <strong class="text-emerald-700"><?= $notifReadyOrdersCount ?> đơn hàng</strong> đang chờ xử lý hoặc đang giao.
                   </p>
-                  <span class="text-[10px] text-slate-400 mt-1 block">Mục 1 • Đồng bộ Odoo Core</span>
+                  <span class="text-[10px] text-slate-400 mt-1 block">Quản lý đơn hàng online &amp; Doanh thu</span>
                 </div>
               </a>
 
@@ -242,124 +204,17 @@ $projectRootDir = dirname(__DIR__, 5);
           </div>
         </div>
 
-        <!-- Button 2: Bộ lọc nhanh & Tùy chỉnh hiển thị -->
-        <div class="relative">
-          <button aria-expanded="false"
-            class="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 transition focus:outline-none cursor-pointer"
-            id="btn-quick-filter" onclick="window.toggleHeaderDropdown && window.toggleHeaderDropdown('filter', event)"
-            title="Bộ lọc nhanh &amp; Tùy chỉnh hiển thị" type="button">
-            <i class="fa-solid fa-sliders text-sm pointer-events-none"></i>
-          </button>
-
-          <!-- Dropdown Panel: Bộ lọc nhanh & Cài đặt hiển thị -->
-          <div
-            class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-xl border border-slate-200 z-50 overflow-hidden"
-            id="dropdown-quick-filter">
-            <div class="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
-              <div class="flex items-center space-x-2">
-                <i class="fa-solid fa-sliders text-xs text-slate-700"></i>
-                <span class="text-xs font-bold text-slate-900 uppercase tracking-wider">Bộ lọc &amp; Tùy chỉnh hiển
-                  thị</span>
-              </div>
-              <button class="text-[11px] text-slate-500 hover:text-slate-900 font-medium transition"
-                id="btn-reset-quick-filter" type="button">
-                <i class="fa-solid fa-rotate-left mr-0.5"></i> Đặt lại
-              </button>
-            </div>
-
-            <div class="p-4 space-y-4 text-xs">
-              <!-- Công cụ 1: Tìm kiếm nhanh trên toàn trang -->
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-700 mb-1.5" for="quick-search-input">
-                  1. Tìm nhanh trên bảng (SKU, Tên vải, Mã đơn, Khách hàng):
-                </label>
-                <div class="relative">
-                  <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-                  <input
-                    class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:bg-white focus:border-slate-900 focus:ring-0"
-                    id="quick-search-input" placeholder="Nhập từ khóa để lọc tức thì..." type="text" />
-                </div>
-                <p class="text-[10px] text-slate-400 mt-1" id="quick-search-status">Đang hiển thị toàn bộ dữ liệu trên
-                  trang.</p>
-              </div>
-
-              <!-- Công cụ 2: Lọc nhanh trạng thái Mẫu vải -->
-              <div class="pt-2 border-t border-slate-100">
-                <span class="block text-[11px] font-semibold text-slate-700 mb-1.5">
-                  2. Lọc nhanh bảng Mẫu Vải (Mục 2):
-                </span>
-                <div class="grid grid-cols-3 gap-1.5" id="quick-fabric-status-group">
-                  <button
-                    class="quick-fabric-filter-btn px-2 py-1.5 rounded-lg text-[11px] font-medium bg-slate-900 text-white transition"
-                    data-status="all" type="button">Tất cả</button>
-                  <button
-                    class="quick-fabric-filter-btn px-2 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
-                    data-status="active" type="button">Đang bán Web</button>
-                  <button
-                    class="quick-fabric-filter-btn px-2 py-1.5 rounded-lg text-[11px] font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 transition"
-                    data-status="low" type="button">Sắp hết / Hết</button>
-                </div>
-              </div>
-
-              <!-- Công cụ 3: Bật / Tắt hiển thị các phân khu -->
-              <div class="pt-2 border-t border-slate-100">
-                <span class="block text-[11px] font-semibold text-slate-700 mb-1.5">
-                  3. Ẩn / Hiện các phân khu trên màn hình:
-                </span>
-                <div class="space-y-1.5 text-slate-600">
-                  <label class="flex items-center justify-between py-1 px-2 rounded hover:bg-slate-50 cursor-pointer">
-                    <span>Thẻ thống kê tổng quan (4 Cards)</span>
-                    <input checked=""
-                      class="toggle-section-checkbox rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-                      data-section-id="top-stats-grid" type="checkbox" />
-                  </label>
-                  <label class="flex items-center justify-between py-1 px-2 rounded hover:bg-slate-50 cursor-pointer">
-                    <span>1. Đồng bộ Đơn hàng &amp; Xuất Odoo</span>
-                    <input checked=""
-                      class="toggle-section-checkbox rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-                      data-section-id="dong-bo-odoo" type="checkbox" />
-                  </label>
-                  <label class="flex items-center justify-between py-1 px-2 rounded hover:bg-slate-50 cursor-pointer">
-                    <span>2. Quản lý Mẫu Vải Mới (CRUD)</span>
-                    <input checked=""
-                      class="toggle-section-checkbox rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-                      data-section-id="quan-ly-vai" type="checkbox" />
-                  </label>
-                  <label class="flex items-center justify-between py-1 px-2 rounded hover:bg-slate-50 cursor-pointer">
-                    <span>3. Quản lý Voucher &amp; Khuyến Mãi</span>
-                    <input checked=""
-                      class="toggle-section-checkbox rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-                      data-section-id="voucher-khuyen-mai" type="checkbox" />
-                  </label>
-                  <label class="flex items-center justify-between py-1 px-2 rounded hover:bg-slate-50 cursor-pointer">
-                    <span>4. Duyệt Đánh Giá &amp; Bình Luận</span>
-                    <input checked=""
-                      class="toggle-section-checkbox rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-                      data-section-id="kiem-duyet-danh-gia" type="checkbox" />
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
-      <!-- Script trực tiếp cho 2 nút Thông báo & Bộ lọc trên Header (chống cache trình duyệt 100%) -->
+      <!-- Script trực tiếp cho nút Thông báo trên Header -->
       <script>
         (function () {
           window.closeAllHeaderDropdowns = function () {
             var dn = document.getElementById('dropdown-notifications');
-            var df = document.getElementById('dropdown-quick-filter');
             var bn = document.getElementById('btn-notifications');
-            var bf = document.getElementById('btn-quick-filter');
             if (dn) dn.classList.add('hidden');
-            if (df) df.classList.add('hidden');
             if (bn) {
               bn.classList.remove('bg-slate-900', 'text-white', 'border-slate-900');
               bn.classList.add('bg-slate-50', 'text-slate-600', 'border-slate-200');
-            }
-            if (bf) {
-              bf.classList.remove('bg-slate-900', 'text-white', 'border-slate-900');
-              bf.classList.add('bg-slate-50', 'text-slate-600', 'border-slate-200');
             }
           };
 
@@ -369,10 +224,7 @@ $projectRootDir = dirname(__DIR__, 5);
               e.stopPropagation();
             }
             var dn = document.getElementById('dropdown-notifications');
-            var df = document.getElementById('dropdown-quick-filter');
             var bn = document.getElementById('btn-notifications');
-            var bf = document.getElementById('btn-quick-filter');
-
             if (type === 'notifications' && dn && bn) {
               var willOpen = dn.classList.contains('hidden');
               window.closeAllHeaderDropdowns();
@@ -380,18 +232,6 @@ $projectRootDir = dirname(__DIR__, 5);
                 dn.classList.remove('hidden');
                 bn.classList.remove('bg-slate-50', 'text-slate-600', 'border-slate-200');
                 bn.classList.add('bg-slate-900', 'text-white', 'border-slate-900');
-              }
-            } else if (type === 'filter' && df && bf) {
-              var willOpenFilter = df.classList.contains('hidden');
-              window.closeAllHeaderDropdowns();
-              if (willOpenFilter) {
-                df.classList.remove('hidden');
-                bf.classList.remove('bg-slate-50', 'text-slate-600', 'border-slate-200');
-                bf.classList.add('bg-slate-900', 'text-white', 'border-slate-900');
-                var searchInput = document.getElementById('quick-search-input');
-                if (searchInput) {
-                  setTimeout(function () { searchInput.focus(); }, 50);
-                }
               }
             }
           };
@@ -411,7 +251,6 @@ $projectRootDir = dirname(__DIR__, 5);
               }
             });
 
-            // Nút "Đánh dấu đã đọc"
             var btnMarkAllRead = document.getElementById('btn-mark-all-read');
             var notifBadgeDot = document.getElementById('notif-badge-dot');
             var notifCountPill = document.getElementById('notif-count-pill');
@@ -433,7 +272,6 @@ $projectRootDir = dirname(__DIR__, 5);
               });
             }
 
-            // Click vào từng thông báo -> cuộn tới section tương ứng
             document.querySelectorAll('.notif-item').forEach(function (item) {
               item.addEventListener('click', function (e) {
                 e.preventDefault();
@@ -444,145 +282,50 @@ $projectRootDir = dirname(__DIR__, 5);
                 window.closeAllHeaderDropdowns();
 
                 if (targetId) {
-                  var matchingSidebarLink = document.querySelector('.sidebar-nav-link[data-target="' + targetId + '"]');
-                  if (matchingSidebarLink && typeof setActiveSidebarLink === 'function') {
-                    setActiveSidebarLink(matchingSidebarLink);
-                  }
-                  if (typeof scrollWorkspaceToSection === 'function') {
+                  if (typeof window.switchAdminPage === 'function') {
+                    window.switchAdminPage(targetId);
+                  } else if (typeof scrollWorkspaceToSection === 'function') {
                     scrollWorkspaceToSection(targetId, true);
-                  } else {
-                    var el = document.getElementById(targetId);
-                    if (el) el.scrollIntoView({ behavior: 'smooth' });
-                  }
-                  var targetSection = document.getElementById(targetId);
-                  if (targetSection) {
-                    targetSection.classList.add('ring-2', 'ring-slate-900');
-                    setTimeout(function () {
-                      targetSection.classList.remove('ring-2', 'ring-slate-900');
-                    }, 1800);
                   }
                 }
               });
             });
-
-            // Bộ lọc nhanh trong Dropdown
-            var currentQuickFabricStatus = 'all';
-            var quickSearchInput = document.getElementById('quick-search-input');
-            var quickSearchStatus = document.getElementById('quick-search-status');
-            var quickFabricFilterBtns = document.querySelectorAll('.quick-fabric-filter-btn');
-            var toggleSectionCheckboxes = document.querySelectorAll('.toggle-section-checkbox');
-            var btnResetQuickFilter = document.getElementById('btn-reset-quick-filter');
-
-            function applyQuickFilters() {
-              var keyword = (quickSearchInput ? quickSearchInput.value : '').trim().toLowerCase();
-              var totalMatched = 0;
-
-              document.querySelectorAll('.fabric-row-item').forEach(function (row) {
-                var text = (row.textContent || '').toLowerCase();
-                var rowStatus = row.getAttribute('data-fabric-status') || 'active';
-                var matchKeyword = !keyword || text.includes(keyword);
-                var matchStatus = currentQuickFabricStatus === 'all' || rowStatus === currentQuickFabricStatus;
-
-                if (matchKeyword && matchStatus) {
-                  row.classList.remove('hidden');
-                  totalMatched++;
-                } else {
-                  row.classList.add('hidden');
-                }
-              });
-
-              ['.order-row-item', '.voucher-card-item', '.review-card-item'].forEach(function (selector) {
-                document.querySelectorAll(selector).forEach(function (el) {
-                  var text = (el.textContent || '').toLowerCase();
-                  if (!keyword || text.includes(keyword)) {
-                    el.classList.remove('hidden');
-                    totalMatched++;
-                  } else {
-                    el.classList.add('hidden');
-                  }
-                });
-              });
-
-              if (quickSearchStatus) {
-                if (!keyword && currentQuickFabricStatus === 'all') {
-                  quickSearchStatus.textContent = 'Đang hiển thị toàn bộ dữ liệu trên trang.';
-                } else {
-                  quickSearchStatus.textContent = 'Tìm thấy ' + totalMatched + ' mục khớp với bộ lọc nhanh.';
-                }
-              }
-            }
-
-            if (quickSearchInput) {
-              quickSearchInput.addEventListener('input', applyQuickFilters);
-            }
-
-            quickFabricFilterBtns.forEach(function (btn) {
-              btn.addEventListener('click', function () {
-                currentQuickFabricStatus = btn.getAttribute('data-status') || 'all';
-                quickFabricFilterBtns.forEach(function (b) {
-                  b.classList.remove('bg-slate-900', 'text-white');
-                  if (b.getAttribute('data-status') === 'low') {
-                    b.classList.add('bg-rose-50', 'text-rose-700');
-                  } else {
-                    b.classList.add('bg-slate-100', 'text-slate-700');
-                  }
-                });
-                btn.classList.remove('bg-slate-100', 'text-slate-700', 'bg-rose-50', 'text-rose-700');
-                btn.classList.add('bg-slate-900', 'text-white');
-
-                applyQuickFilters();
-                if (typeof scrollWorkspaceToSection === 'function') {
-                  scrollWorkspaceToSection('quan-ly-vai', true);
-                }
-              });
-            });
-
-            toggleSectionCheckboxes.forEach(function (checkbox) {
-              checkbox.addEventListener('change', function () {
-                var sectionId = checkbox.getAttribute('data-section-id');
-                if (!sectionId) return;
-                var sectionEl = document.getElementById(sectionId);
-                if (sectionEl) {
-                  sectionEl.classList.toggle('hidden', !checkbox.checked);
-                }
-              });
-            });
-
-            if (btnResetQuickFilter) {
-              btnResetQuickFilter.addEventListener('click', function () {
-                if (quickSearchInput) quickSearchInput.value = '';
-                currentQuickFabricStatus = 'all';
-
-                quickFabricFilterBtns.forEach(function (b) {
-                  var st = b.getAttribute('data-status');
-                  b.classList.remove('bg-slate-900', 'text-white', 'bg-slate-100', 'text-slate-700', 'bg-rose-50', 'text-rose-700');
-                  if (st === 'all') {
-                    b.classList.add('bg-slate-900', 'text-white');
-                  } else if (st === 'low') {
-                    b.classList.add('bg-rose-50', 'text-rose-700');
-                  } else {
-                    b.classList.add('bg-slate-100', 'text-slate-700');
-                  }
-                });
-
-                toggleSectionCheckboxes.forEach(function (cb) {
-                  cb.checked = true;
-                  var sectionId = cb.getAttribute('data-section-id');
-                  var sectionEl = sectionId ? document.getElementById(sectionId) : null;
-                  if (sectionEl) sectionEl.classList.remove('hidden');
-                });
-
-                applyQuickFilters();
-              });
-            }
           });
         })();
       </script>
       <!-- Admin Profile Avatar Dropdown -->
       <?php
-        $adminUser = $_SESSION['user'] ?? null;
-        $adminName = $adminUser['TenNV'] ?? $adminUser['TenTK'] ?? 'Quản trị viên';
-        $adminRole = $adminUser['ViTri'] ?? 'Quản trị viên Cấp cao';
+        if (!class_exists(\App\Core\Session::class)) {
+            $sessionFile = $projectRootDir . '/backend/src/Core/Session.php';
+            if (is_file($sessionFile)) {
+                require_once $sessionFile;
+            }
+        }
+        if (class_exists(\App\Core\Session::class)) {
+            \App\Core\Session::init();
+            $adminUser = \App\Core\Session::resolveTabUser('admin');
+            $adminAcctKey = \App\Core\Session::accountKey($adminUser);
+            $adminActiveAccts = \App\Core\Session::activeAccountKeys();
+        } else {
+            if (session_status() === PHP_SESSION_NONE) {
+                session_start();
+            }
+            $authSlots = is_array($_SESSION['auth_slots'] ?? null) ? $_SESSION['auth_slots'] : [];
+            $adminUser = $authSlots['admin'] ?? ($_SESSION['user'] ?? null);
+            $adminAcctKey = '';
+            $adminActiveAccts = [];
+        }
+        $adminLoaiTK = strtolower((string) ($adminUser['LoaiTK'] ?? $adminUser['LoaiKhach'] ?? ''));
+        $isRealAdminSession = is_array($adminUser) && (
+            $adminLoaiTK === 'admin'
+            || stripos((string) ($adminUser['ViTri'] ?? ''), 'quản trị') !== false
+        );
+        $adminName = is_array($adminUser)
+            ? (string) ($adminUser['TenNV'] ?? $adminUser['TenKH'] ?? $adminUser['TenTK'] ?? 'Quản trị viên')
+            : 'Chưa đăng nhập Admin';
+        $adminRole = $isRealAdminSession
+            ? (string) ($adminUser['ViTri'] ?? 'Quản trị viên Cấp cao')
+            : (is_array($adminUser) ? 'Phiên: ' . ($adminUser['LoaiKhach'] ?? $adminUser['LoaiTK'] ?? 'Khách') : 'Chế độ xem trực tiếp');
         $adminInitial = mb_strtoupper(mb_substr($adminName, 0, 2, 'UTF-8'));
       ?>
       <div class="relative pl-3 border-l border-slate-200">
@@ -608,12 +351,20 @@ $projectRootDir = dirname(__DIR__, 5);
               <i class="fa-regular fa-user text-slate-400 w-4 text-center"></i>
               <span>Hồ sơ quản trị</span>
             </a>
-            <a href="/?module=lookbook" class="flex items-center px-4 py-2 hover:bg-slate-50 font-medium transition space-x-2.5 text-indigo-600">
+            <a href="/?module=storefront" class="flex items-center px-4 py-2 hover:bg-slate-50 font-medium transition space-x-2.5 text-indigo-600">
               <i class="fa-solid fa-store text-indigo-400 w-4 text-center"></i>
-              <span>Vào Cửa Hàng / Lookbook</span>
+              <span>Vào Cửa Hàng Vải</span>
+            </a>
+            <a href="/?module=lookbook&amp;tab=lookbook" class="flex items-center px-4 py-2 hover:bg-slate-50 font-medium transition space-x-2.5">
+              <i class="fa-solid fa-images text-slate-400 w-4 text-center"></i>
+              <span>Xem Lookbook</span>
             </a>
           </div>
           <div class="border-t border-slate-100 pt-1">
+            <a href="/?module=auth" class="w-full flex items-center px-4 py-2 text-left text-xs text-indigo-700 hover:bg-indigo-50 font-semibold transition space-x-2.5">
+              <i class="fa-solid fa-repeat text-indigo-500 w-4 text-center"></i>
+              <span>Đổi tài khoản (tab này)</span>
+            </a>
             <button type="button" onclick="handleAdminLogout()" class="w-full flex items-center px-4 py-2 text-left text-xs text-rose-600 hover:bg-rose-50 font-semibold transition space-x-2.5">
               <i class="fa-solid fa-arrow-right-from-bracket text-rose-500 w-4 text-center"></i>
               <span>Đăng xuất</span>
@@ -634,11 +385,38 @@ $projectRootDir = dirname(__DIR__, 5);
         });
         async function handleAdminLogout() {
           if (!confirm('Đăng xuất khỏi trang Quản trị?')) return;
-          try { await fetch('/api/tai-khoan/logout', { method: 'POST' }); } catch(e){}
+          try { await fetch('/api/tai-khoan/logout?scope=admin', { method: 'POST', credentials: 'include' }); } catch(e){}
+          if (window.AuraTabSession) window.AuraTabSession.clear();
           localStorage.removeItem('aura_user');
           localStorage.removeItem('aura_token');
           window.location.href = '/?module=auth';
         }
+        // Ghim chặt phiên Admin vào riêng TAB này (chỉ ghim khi thật sự là Admin, không bao giờ ghim nhầm tài khoản Khách/Thợ may)
+        if (window.AuraTabSession) {
+          window.AuraTabSession.syncFromServer(
+            <?= json_encode($isRealAdminSession ? $adminAcctKey : '', JSON_UNESCAPED_UNICODE) ?>,
+            <?= json_encode($adminActiveAccts, JSON_UNESCAPED_UNICODE) ?>
+          );
+        }
+        // Đồng bộ localStorage theo đúng PHP Session Admin (xóa sạch token cũ của tài khoản khác)
+        (function syncAdminLocalStorage() {
+          const isRealAdmin = <?= $isRealAdminSession ? 'true' : 'false' ?>;
+          const currentTenTK = <?= json_encode((string) ($adminUser['TenTK'] ?? ''), JSON_UNESCAPED_UNICODE) ?>;
+          if (!isRealAdmin || !currentTenTK) return;
+          try {
+            const cached = JSON.parse(localStorage.getItem('aura_user') || 'null');
+            if (!cached || cached.TenTK !== currentTenTK) {
+              localStorage.removeItem('aura_token');
+            }
+            localStorage.setItem('aura_user', JSON.stringify({
+              MaTK: <?= json_encode($adminUser['MaTK'] ?? null) ?>,
+              TenTK: currentTenTK,
+              TenNV: <?= json_encode($adminName, JSON_UNESCAPED_UNICODE) ?>,
+              LoaiTK: 'admin',
+              ViTri: <?= json_encode($adminRole, JSON_UNESCAPED_UNICODE) ?>
+            }));
+          } catch (e) {}
+        })();
       </script>
     </div>
   </header>
@@ -650,70 +428,103 @@ $projectRootDir = dirname(__DIR__, 5);
       class="w-64 h-full bg-white border-r border-slate-200 flex-shrink-0 flex flex-col justify-between hidden md:flex select-none"
       data-purpose="sidebar-menu">
       <div class="py-4 overflow-y-auto">
-        <div class="px-5 mb-2.5">
-          <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Mục lục quản trị</span>
+        <div class="px-5 mb-2">
+          <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Điều hành &amp; Đơn hàng</span>
         </div>
+        <?php
+          $activeAdminPage = isset($activeAdminPage) && is_string($activeAdminPage) && $activeAdminPage !== ''
+              ? $activeAdminPage
+              : 'admin-overview';
+          $adminPageUrl = static function (string $section) use ($routerUrl): string {
+              return $routerUrl . '?module=admin&section=' . rawurlencode($section);
+          };
+          $navLinkCls = static function (string $section) use ($activeAdminPage): string {
+              return $activeAdminPage === $section
+                  ? 'sidebar-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-900 text-white font-semibold text-xs shadow-sm transition'
+                  : 'sidebar-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition text-xs font-medium';
+          };
+          $navIconCls = static function (string $section, string $defaultColor) use ($activeAdminPage): string {
+              return $activeAdminPage === $section
+                  ? ($defaultColor === 'text-emerald-600' ? 'text-emerald-400' : 'text-slate-200')
+                  : $defaultColor;
+          };
+        ?>
         <nav class="space-y-1 px-3" id="sidebar-nav">
-          <a class="sidebar-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-slate-900 text-white font-medium text-xs shadow-sm transition"
-            data-target="admin-overview" href="#admin-overview">
-            <span class="flex items-center space-x-3"><i class="nav-icon fa-solid fa-gauge-high w-4 text-center text-slate-200" data-default-color="text-slate-400"></i><span>Trung tâm Admin</span></span>
-            <span class="text-[10px] rounded bg-white/20 px-1.5 py-0.5 font-semibold text-white"><?= count($pendingLookbooks ?? []) + count($pendingWithdrawals ?? []) ?> chờ xử lý</span>
+          <a class="<?= $navLinkCls('admin-overview') ?>"
+            data-target="admin-overview" href="<?= htmlspecialchars($adminPageUrl('admin-overview'), ENT_QUOTES, 'UTF-8') ?>">
+            <span class="flex items-center space-x-3"><i class="nav-icon fa-solid fa-gauge-high w-4 text-center <?= $navIconCls('admin-overview', 'text-slate-400') ?>" data-default-color="text-slate-400"></i><span>Tổng quan &amp; Lookbook</span></span>
+            <span class="text-[10px] rounded-full <?= $activeAdminPage === 'admin-overview' ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-700' ?> nav-badge-count px-2 py-0.5 font-bold"><?= count($pendingLookbooks ?? []) + count($pendingWithdrawals ?? []) ?></span>
           </a>
 
-          <!-- Item 1: Đồng bộ Odoo -->
-          <a class="sidebar-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition text-xs font-medium"
-            data-target="dong-bo-odoo" href="#dong-bo-odoo">
-            <div class="flex items-center space-x-3">
-              <i class="nav-icon fa-solid fa-file-excel w-4 text-center text-emerald-400"
-                data-default-color="text-emerald-600"></i>
-              <span>1. Xuất Đơn &amp; Odoo Core</span>
-            </div>
-            <span
-              class="text-[10px] bg-rose-50 text-rose-600 border border-rose-200 px-1.5 py-0.5 rounded font-semibold">Lõi</span>
+          <a class="<?= $navLinkCls('don-hang-online') ?>"
+            data-target="don-hang-online" href="<?= htmlspecialchars($adminPageUrl('don-hang-online'), ENT_QUOTES, 'UTF-8') ?>">
+            <span class="flex items-center space-x-3"><i class="nav-icon fa-solid fa-boxes-packing w-4 text-center <?= $navIconCls('don-hang-online', 'text-indigo-500') ?>" data-default-color="text-indigo-500"></i><span>Xử lý Đơn Online</span></span>
+            <span class="text-[10px] rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 font-bold"><?= (int) ($stats['don_cho_duyet'] ?? 0) ?></span>
           </a>
-          <!-- Item 2: Quản lý Sản phẩm vải (CRUD) -->
-          <a class="sidebar-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition text-xs font-medium"
-            data-target="quan-ly-vai" href="#quan-ly-vai">
-            <div class="flex items-center space-x-3">
-              <i class="nav-icon fa-solid fa-scroll w-4 text-center text-slate-400"
-                data-default-color="text-slate-400"></i>
-              <span>2. Mẫu Vải Mới (CRUD)</span>
-            </div>
-            <span
-              class="nav-badge-count text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono"><?= isset($fabrics) ? count($fabrics) : (int) ($stats['tong_mau_vai'] ?? 0) ?></span>
+
+          <a class="<?= $navLinkCls('khieu-nai-tra-hang') ?>"
+            data-target="khieu-nai-tra-hang" href="<?= htmlspecialchars($adminPageUrl('khieu-nai-tra-hang'), ENT_QUOTES, 'UTF-8') ?>">
+            <span class="flex items-center space-x-3"><i class="nav-icon fa-solid fa-rotate-left w-4 text-center <?= $navIconCls('khieu-nai-tra-hang', 'text-orange-500') ?>" data-default-color="text-orange-500"></i><span>Hủy đơn &amp; Trả hàng</span></span>
+            <span id="sidebarReturnPendingBadge" class="text-[10px] rounded-full bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 font-bold">0</span>
           </a>
-          <!-- Item 3: Voucher -->
-          <a class="sidebar-nav-link flex items-center space-x-3 px-3.5 py-2.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition text-xs font-medium"
-            data-target="voucher-khuyen-mai" href="#voucher-khuyen-mai">
-            <i class="nav-icon fa-solid fa-ticket w-4 text-center text-amber-500"
-              data-default-color="text-amber-500"></i>
-            <span>3. Quản lý Voucher</span>
+
+          <a class="<?= $navLinkCls('quan-ly-dvvc') ?>"
+            data-target="quan-ly-dvvc" href="<?= htmlspecialchars($adminPageUrl('quan-ly-dvvc'), ENT_QUOTES, 'UTF-8') ?>">
+            <span class="flex items-center space-x-3"><i class="nav-icon fa-solid fa-truck-fast w-4 text-center <?= $navIconCls('quan-ly-dvvc', 'text-cyan-600') ?>" data-default-color="text-cyan-600"></i><span>Đối soát ĐVVC</span></span>
+            <span id="sidebarDvvcDebtBadge" class="text-[10px] rounded-full bg-cyan-50 text-cyan-800 border border-cyan-200 px-2 py-0.5 font-bold">0</span>
           </a>
-          <!-- Item 4: Duyệt đánh giá -->
-          <a class="sidebar-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition text-xs font-medium"
-            data-target="kiem-duyet-danh-gia" href="#kiem-duyet-danh-gia">
-            <div class="flex items-center space-x-3">
-              <i class="nav-icon fa-solid fa-shield-halved w-4 text-center text-sky-500"
-                data-default-color="text-sky-500"></i>
-              <span>4. Duyệt Đánh Giá</span>
-            </div>
-            <span
-              class="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded font-medium"><?= (int) ($reviewCounts['pending'] ?? 0) ?>
-              Cần xem</span>
+
+          <a class="<?= $navLinkCls('bao-cao-doanh-thu') ?>"
+            data-target="bao-cao-doanh-thu" href="<?= htmlspecialchars($adminPageUrl('bao-cao-doanh-thu'), ENT_QUOTES, 'UTF-8') ?>">
+            <span class="flex items-center space-x-3"><i class="nav-icon fa-solid fa-file-invoice-dollar w-4 text-center <?= $navIconCls('bao-cao-doanh-thu', 'text-emerald-600') ?>" data-default-color="text-emerald-600"></i><span>Hóa đơn &amp; Doanh thu</span></span>
+            <span class="text-[10px] rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 font-bold"><?= (int) ($stats['don_hoan_tat'] ?? 0) ?></span>
+          </a>
+
+          <a class="<?= $navLinkCls('thong-ke-tho-may') ?>"
+            data-target="thong-ke-tho-may" href="<?= htmlspecialchars($adminPageUrl('thong-ke-tho-may'), ENT_QUOTES, 'UTF-8') ?>">
+            <span class="flex items-center space-x-3"><i class="nav-icon fa-solid fa-chart-pie w-4 text-center <?= $navIconCls('thong-ke-tho-may', 'text-indigo-500') ?>" data-default-color="text-indigo-500"></i><span>Thống kê Tài chính &amp; Thợ may</span></span>
+          </a>
+
+          <a class="<?= $navLinkCls('quan-ly-rut-tien') ?>"
+            data-target="quan-ly-rut-tien" href="<?= htmlspecialchars($adminPageUrl('quan-ly-rut-tien'), ENT_QUOTES, 'UTF-8') ?>">
+            <span class="flex items-center space-x-3"><i class="nav-icon fa-solid fa-money-bill-transfer w-4 text-center <?= $navIconCls('quan-ly-rut-tien', 'text-amber-500') ?>" data-default-color="text-amber-500"></i><span>Quản lý rút tiền</span></span>
+            <span class="text-[10px] rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 font-bold"><?= count($pendingWithdrawals ?? []) + count($awaitingTransferWithdrawals ?? []) ?></span>
+          </a>
+
+          <div class="pt-4 pb-1 px-2">
+            <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Kho vải &amp; Khuyến mãi</span>
+          </div>
+
+          <a class="<?= $navLinkCls('quan-ly-vai') ?>"
+            data-target="quan-ly-vai" href="<?= htmlspecialchars($adminPageUrl('quan-ly-vai'), ENT_QUOTES, 'UTF-8') ?>">
+            <span class="flex items-center space-x-3"><i class="nav-icon fa-solid fa-swatchbook w-4 text-center <?= $navIconCls('quan-ly-vai', 'text-slate-500') ?>" data-default-color="text-slate-500"></i><span>Quản lý Mẫu vải</span></span>
+            <span class="nav-badge-count text-[10px] <?= $activeAdminPage === 'quan-ly-vai' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700' ?> px-2 py-0.5 rounded-full font-mono font-bold"><?= isset($fabrics) ? count($fabrics) : (int) ($stats['tong_mau_vai'] ?? 0) ?></span>
+          </a>
+
+          <a class="<?= $navLinkCls('voucher-khuyen-mai') ?>"
+            data-target="voucher-khuyen-mai" href="<?= htmlspecialchars($adminPageUrl('voucher-khuyen-mai'), ENT_QUOTES, 'UTF-8') ?>">
+            <span class="flex items-center space-x-3"><i class="nav-icon fa-solid fa-ticket w-4 text-center <?= $navIconCls('voucher-khuyen-mai', 'text-amber-500') ?>" data-default-color="text-amber-500"></i><span>Quản lý Voucher</span></span>
+          </a>
+
+          <div class="pt-4 pb-1 px-2">
+            <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Đối tác Thợ may</span>
+          </div>
+
+          <a class="<?= $navLinkCls('duyet-affiliate') ?>"
+            data-target="duyet-affiliate" href="<?= htmlspecialchars($adminPageUrl('duyet-affiliate'), ENT_QUOTES, 'UTF-8') ?>">
+            <span class="flex items-center space-x-3"><i class="nav-icon fa-solid fa-scissors w-4 text-center <?= $navIconCls('duyet-affiliate', 'text-emerald-500') ?>" data-default-color="text-emerald-500"></i><span>Quản lý &amp; Duyệt Thợ May</span></span>
+            <span id="sidebarAffPendingBadge" class="text-[10px] rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 font-bold">0</span>
           </a>
         </nav>
       </div>
       <!-- Footer Quick Status in Sidebar -->
-      <div class="p-3.5 border-t border-slate-200 bg-slate-50/60 flex-shrink-0">
-        <div class="p-3 rounded-lg bg-white border border-slate-200 shadow-sm text-xs">
-          <div class="flex items-center justify-between text-slate-500 mb-1.5">
-            <span class="font-medium text-slate-600">Server Sync Worker</span>
-            <span class="text-emerald-600 font-mono text-[10px] font-semibold">99.98% OK</span>
+      <div class="p-3.5 border-t border-slate-200 bg-slate-50/70 flex-shrink-0">
+        <div class="p-3.5 rounded-xl bg-gradient-to-br from-slate-900 to-indigo-950 text-white shadow-sm text-xs">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-bold text-white flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>Tiệm Vải Online</span>
+            <span class="text-emerald-300 font-mono text-[10px] font-bold">LIVE</span>
           </div>
-          <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-            <div class="bg-emerald-500 h-1.5 rounded-full" style="width: 92%"></div>
-          </div>
-          <p class="text-[10px] text-slate-400 mt-2">IP ERP: 192.168.10.88 (Odoo v16/17)</p>
+          <p class="text-[11px] text-slate-300 leading-relaxed">Hóa đơn &amp; doanh thu tự động lưu khi đơn hoàn tất.</p>
         </div>
       </div>
     </aside>
