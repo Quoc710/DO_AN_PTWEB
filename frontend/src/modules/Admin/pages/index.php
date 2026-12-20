@@ -138,9 +138,9 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
       </div>
     </div>
 
-    <!-- Thanh Pipeline Tabs theo từng khâu -->
+    <!-- Thanh Pipeline Tabs theo từng khâu (Chỉ hiển thị đơn đang cần xử lý) -->
     <div id="adminOrderTabs" class="mb-5 flex flex-wrap gap-1.5">
-      <button type="button" data-status-tab="all" class="admin-order-tab rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white">Tất cả <span data-tab-count="all" class="ml-1 opacity-75"></span></button>
+      <button type="button" data-status-tab="all" class="admin-order-tab rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white">Đang xử lý <span data-tab-count="all" class="ml-1 opacity-75"></span></button>
       <button type="button" data-status-tab="cho_thanh_toan" class="admin-order-tab rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-amber-50">Chờ thanh toán <span data-tab-count="cho_thanh_toan" class="ml-1 opacity-75"></span></button>
       <button type="button" data-status-tab="cho_xu_ly" class="admin-order-tab rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-blue-50">Chờ xử lý / May <span data-tab-count="cho_xu_ly" class="ml-1 opacity-75"></span></button>
       <button type="button" data-status-tab="da_may_xong" class="admin-order-tab rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-fuchsia-50">Chờ nhận từ Thợ may <span data-tab-count="da_may_xong" class="ml-1 opacity-75"></span></button>
@@ -148,12 +148,60 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
       <button type="button" data-status-tab="da_van_chuyen" class="admin-order-tab rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-cyan-50">Đã giao ĐVVC <span data-tab-count="da_van_chuyen" class="ml-1 opacity-75"></span></button>
       <button type="button" data-status-tab="dang_giao" class="admin-order-tab rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-violet-50">Đang giao khách <span data-tab-count="dang_giao" class="ml-1 opacity-75"></span></button>
       <button type="button" data-status-tab="cho_khach_xac_nhan" class="admin-order-tab rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-teal-50">ĐVVC đã giao · Chờ khách <span data-tab-count="cho_khach_xac_nhan" class="ml-1 opacity-75"></span></button>
-      <button type="button" data-status-tab="returns" class="admin-order-tab rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-orange-50">Khiếu nại / Hoàn tiền <span data-tab-count="returns" class="ml-1 opacity-75"></span></button>
-      <button type="button" data-status-tab="da_giao" class="admin-order-tab rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-emerald-50">Hoàn tất &amp; Hóa đơn <span data-tab-count="da_giao" class="ml-1 opacity-75"></span></button>
-      <button type="button" data-status-tab="da_huy" class="admin-order-tab rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-rose-50">Đã hủy <span data-tab-count="da_huy" class="ml-1 opacity-75"></span></button>
+      <button type="button" data-status-tab="khieu_nai" class="admin-order-tab rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-orange-50">Đang khiếu nại <span data-tab-count="khieu_nai" class="ml-1 opacity-75"></span></button>
     </div>
 
     <div id="adminOnlineOrders" class="space-y-3"><div class="rounded-xl bg-slate-50 p-6 text-center text-xs text-slate-500">Đang tải danh sách đơn hàng…</div></div>
+
+    <!-- Lịch sử Đơn hàng Online (Đơn đã hoàn tất, đã hủy, đã hoàn tiền) -->
+    <div id="lich-su-don-hang-online" class="mt-7 pt-6 border-t border-slate-200 space-y-3.5">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-clock-rotate-left text-emerald-600"></i>
+              <span>Lịch sử Đơn hàng Online (Đã hoàn tất · Đã hủy · Đã hoàn tiền)</span>
+            </h3>
+            <span id="orderHistorySummaryBadge" class="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">0 đơn</span>
+          </div>
+          <p class="mt-0.5 text-[11px] text-slate-500">Mọi đơn hàng đã giao xong (lưu hóa đơn), đã hoàn tiền hoặc đã hủy sẽ tự động chuyển xuống mục lịch sử bên dưới để khu vực xử lý phía trên luôn gọn gàng.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="search" id="orderHistSearch" placeholder="Tìm mã đơn, HĐ, tên khách, SĐT..."
+                 class="w-56 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] text-slate-700 focus:border-slate-900 focus:ring-0">
+          <select id="orderHistStatusFilter" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 focus:border-slate-900 focus:ring-0">
+            <option value="all">Tất cả trạng thái</option>
+            <option value="completed">Hoàn tất &amp; Đã lưu HĐ</option>
+            <option value="da_huy">Đã hủy</option>
+            <option value="da_hoan_tien">Đã hoàn tiền</option>
+          </select>
+          <select id="orderHistTypeFilter" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 focus:border-slate-900 focus:ring-0">
+            <option value="all">Mọi loại đơn</option>
+            <option value="mua_vai">Mua vải</option>
+            <option value="dat_may">Đặt may</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-[440px] overflow-y-auto rounded-xl border border-slate-200">
+        <table class="w-full text-left text-xs">
+          <thead class="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <tr>
+              <th class="p-3 pl-4 whitespace-nowrap">Mã Đơn / Hóa Đơn</th>
+              <th class="p-3">Khách hàng</th>
+              <th class="p-3">Sản phẩm &amp; Ghi chú</th>
+              <th class="p-3 text-right whitespace-nowrap">Tổng tiền</th>
+              <th class="p-3 text-center whitespace-nowrap">Trạng thái</th>
+              <th class="p-3 whitespace-nowrap">Thời gian</th>
+              <th class="p-3 pr-4 text-right whitespace-nowrap">Chứng từ</th>
+            </tr>
+          </thead>
+          <tbody id="adminOnlineOrderHistoryBody" class="divide-y divide-slate-100 bg-white text-[11px]">
+            <tr><td colspan="7" class="p-6 text-center text-slate-400">Chưa có đơn hàng nào trong lịch sử.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
 
     <!-- Modal 1: Admin bàn giao kiện hàng cho ĐVVC & tạo Mã vận đơn -->
     <div id="handoverCarrierModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
@@ -2027,22 +2075,125 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
           return {...(json ? {'Content-Type':'application/json'} : {}), Accept:'application/json'};
         }
 
+        const historyBody = document.getElementById('adminOnlineOrderHistoryBody');
+        const historySummaryBadge = document.getElementById('orderHistorySummaryBadge');
+        const histSearchEl = document.getElementById('orderHistSearch');
+        const histStatusEl = document.getElementById('orderHistStatusFilter');
+        const histTypeEl = document.getElementById('orderHistTypeFilter');
+
+        function isHistoryStatus(st) {
+          return st === 'da_giao' || st === 'hoan_tat' || st === 'da_huy' || st === 'da_hoan_tien';
+        }
+
         function matchTab(order, tab) {
           const st = order.TrangThai || '';
+          if (isHistoryStatus(st)) return false;
           if (tab === 'all') return true;
           if (tab === 'cho_xu_ly') return st === 'da_thanh_toan' || st === 'dang_xu_ly';
-          if (tab === 'returns') return st === 'khieu_nai' || st === 'da_hoan_tien' || !!order.returnRequest;
-          if (tab === 'da_giao') return st === 'da_giao' || st === 'hoan_tat';
           return st === tab;
         }
 
         function updateCounts() {
-          ['all','cho_thanh_toan','cho_xu_ly','da_may_xong','dang_dong_goi','da_van_chuyen','dang_giao','cho_khach_xac_nhan','returns','da_giao','da_huy'].forEach(key => {
+          ['all','cho_thanh_toan','cho_xu_ly','da_may_xong','dang_dong_goi','da_van_chuyen','dang_giao','cho_khach_xac_nhan','khieu_nai'].forEach(key => {
             const el = document.querySelector(`[data-tab-count="${key}"]`);
             if (!el) return;
             const c = onlineOrders.filter(o => matchTab(o, key)).length;
             el.textContent = c > 0 ? `(${c})` : '';
           });
+        }
+
+        function renderHistory() {
+          if (!historyBody) return;
+          const historyAll = onlineOrders.filter(o => isHistoryStatus(o.TrangThai || ''));
+          const doneCnt = historyAll.filter(o => o.TrangThai === 'da_giao' || o.TrangThai === 'hoan_tat').length;
+          const cancelCnt = historyAll.filter(o => o.TrangThai === 'da_huy').length;
+          const refundCnt = historyAll.filter(o => o.TrangThai === 'da_hoan_tien').length;
+
+          if (historySummaryBadge) {
+            historySummaryBadge.textContent = `${historyAll.length} đơn · ${doneCnt} hoàn tất · ${cancelCnt} hủy · ${refundCnt} hoàn tiền`;
+          }
+
+          const q = (histSearchEl?.value || '').trim().toLowerCase();
+          const stFilter = histStatusEl?.value || 'all';
+          const typeFilter = histTypeEl?.value || 'all';
+
+          const filtered = historyAll.filter(o => {
+            const st = o.TrangThai || '';
+            if (stFilter === 'completed' && st !== 'da_giao' && st !== 'hoan_tat') return false;
+            if (stFilter === 'da_huy' && st !== 'da_huy') return false;
+            if (stFilter === 'da_hoan_tien' && st !== 'da_hoan_tien') return false;
+
+            const loai = o.LoaiDon === 'dat_may' ? 'dat_may' : 'mua_vai';
+            if (typeFilter !== 'all' && loai !== typeFilter) return false;
+
+            if (q) {
+              const hay = [
+                '#' + (o.MaDon || ''),
+                o.MaDon || '',
+                o.invoice?.SoHoaDon || '',
+                o.TenKH || '',
+                o.SDT || '',
+                o.MaVanDon || '',
+                o.DonViVanChuyen || '',
+                o.LyDoHuy || ''
+              ].join(' ').toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          });
+
+          if (!filtered.length) {
+            historyBody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-400">Không có đơn hàng nào trong lịch sử khớp bộ lọc hiện tại.</td></tr>';
+            return;
+          }
+
+          historyBody.innerHTML = filtered.map(o => {
+            const st = o.TrangThai || '';
+            const isCompleted = st === 'da_giao' || st === 'hoan_tat';
+            const isTailoring = o.LoaiDon === 'dat_may';
+            const isCod = String(o.PhuongThucThanhToan || '').toLowerCase() === 'cod';
+            const itemsText = (o.items || []).map(item => {
+              const isLabor = item.LoaiHang === 'cong_may';
+              const qty = isLabor ? (Number(item.SoLuong) || Number(item.SoMet) || 1) : (Number(item.SoMet) || 0);
+              const unit = item.DonViTinh || (isLabor ? 'bộ' : 'm');
+              return `${esc(item.TenSP)} (${qty}${esc(unit)})`;
+            }).join(' · ');
+            const finishedAt = o.NgayGiaoThanhCong || o.NgayHuy || o.NgayCapNhat || o.NgayTao || '—';
+            const subNote = st === 'da_huy'
+              ? `<div class="mt-0.5 text-[10px] text-rose-700 font-semibold"><i class="fa-solid fa-ban mr-1"></i>${esc(o.LyDoHuy || 'Đơn đã hủy')}</div>`
+              : (st === 'da_hoan_tien'
+                ? `<div class="mt-0.5 text-[10px] text-slate-500 font-semibold"><i class="fa-solid fa-rotate-left mr-1 text-amber-600"></i>Đã duyệt hoàn tiền${o.returnRequest?.MaVoucherHoan ? ' · Voucher ' + esc(o.returnRequest.MaVoucherHoan) : ''}</div>`
+                : (o.MaVanDon ? `<div class="mt-0.5 text-[10px] text-cyan-800 font-mono">${esc(o.DonViVanChuyen || 'ĐVVC')} · ${esc(o.MaVanDon)}</div>` : ''));
+
+            const actionCell = isCompleted
+              ? `<a href="/index.php?module=success&code=${encodeURIComponent(o.MaDon)}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-slate-900 hover:bg-indigo-600 px-2.5 py-1.5 text-[10px] font-bold text-white transition"><i class="fa-solid fa-print"></i>Hóa đơn</a>`
+              : `<a href="/index.php?module=success&code=${encodeURIComponent(o.MaDon)}" target="_blank" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:border-slate-900 px-2.5 py-1.5 text-[10px] font-bold text-slate-700 transition">Chi tiết</a>`;
+
+            return `<tr class="hover:bg-slate-50/70 transition">
+              <td class="p-3 pl-4 whitespace-nowrap">
+                <div class="font-mono font-extrabold text-slate-900">#${esc(o.MaDon)}</div>
+                ${o.invoice?.SoHoaDon ? `<div class="font-mono text-[10px] font-bold text-emerald-700"><i class="fa-solid fa-file-invoice mr-1"></i>${esc(o.invoice.SoHoaDon)}</div>` : ''}
+                <div class="mt-0.5 flex items-center gap-1">
+                  <span class="rounded px-1.5 py-0.5 text-[9px] font-bold ${isTailoring ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}">${isTailoring ? 'Đặt may' : 'Mua vải'}</span>
+                  <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">${isCod ? 'COD' : 'VietQR'}</span>
+                </div>
+              </td>
+              <td class="p-3">
+                <div class="font-bold text-slate-900">${esc(o.TenKH || '')}</div>
+                <div class="text-[10px] text-slate-500">${esc(o.SDT || '')}</div>
+              </td>
+              <td class="p-3 max-w-xs">
+                <div class="text-slate-700 truncate" title="${itemsText}">${itemsText || '—'}</div>
+                ${subNote}
+              </td>
+              <td class="p-3 text-right whitespace-nowrap font-extrabold text-slate-900">${money(o.TongThanhToan)}</td>
+              <td class="p-3 text-center whitespace-nowrap">
+                <span class="inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${statusClasses[st] || 'bg-slate-100 text-slate-700 border-slate-200'}">${esc(statusNames[st] || st)}</span>
+              </td>
+              <td class="p-3 whitespace-nowrap text-slate-500">${esc(finishedAt)}</td>
+              <td class="p-3 pr-4 text-right whitespace-nowrap">${actionCell}</td>
+            </tr>`;
+          }).join('');
         }
 
         function miniSteps(order) {
@@ -2076,9 +2227,10 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
 
         function render() {
           updateCounts();
+          renderHistory();
           const visible = onlineOrders.filter(order => matchTab(order, activeTab));
           if (!visible.length) {
-            box.innerHTML = '<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-xs text-slate-500">Không có đơn hàng nào ở bước này.</div>';
+            box.innerHTML = '<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-xs text-slate-500"><i class="fa-regular fa-circle-check text-emerald-500 mr-1"></i>Hiện không có đơn hàng nào đang chờ xử lý ở mục này. Các đơn đã hoàn tất hoặc đã hủy nằm ở bảng Lịch sử bên dưới.</div>';
             return;
           }
           box.innerHTML = visible.map(order => {
@@ -2425,6 +2577,9 @@ $currentPageInfo = $adminPageMeta[$activeAdminPage];
             }
           } catch (error) { window.alert(error.message); button.disabled = false; }
         });
+        histSearchEl?.addEventListener('input', renderHistory);
+        histStatusEl?.addEventListener('change', renderHistory);
+        histTypeEl?.addEventListener('change', renderHistory);
         document.getElementById('refreshOnlineOrders')?.addEventListener('click', load);
         window.reloadAdminOnlineOrders = load;
         load();
