@@ -26,6 +26,9 @@ $options = [
 $sslFlag = strtolower(trim((string) (getenv('DB_SSL') ?: '')));
 if (in_array($sslFlag, ['1', 'true', 'yes', 'required'], true)) {
     $sslCa = trim((string) (getenv('DB_SSL_CA') ?: ''));
+    if ($sslCa === '' && is_file('/etc/ssl/certs/ca-certificates.crt')) {
+        $sslCa = '/etc/ssl/certs/ca-certificates.crt';
+    }
     if ($sslCa !== '' && is_file($sslCa)) {
         $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
     } else {
@@ -88,6 +91,8 @@ function splitSqlStatements(string $sql): array
     // Bỏ dòng CREATE DATABASE / USE hardcoded để nạp đúng vào DB_NAME của Cloud (VD: defaultdb)
     $sql = preg_replace('/^\s*CREATE\s+DATABASE\b[^;]*;/mi', '', $sql) ?? $sql;
     $sql = preg_replace('/^\s*USE\s+[^;]+;/mi', '', $sql) ?? $sql;
+    // TiDB không hỗ trợ DEFAULT (CURRENT_TIME) trong ngoặc trên cột TIME
+    $sql = preg_replace('/\bTIME\s+(?:NOT\s+NULL\s+)?DEFAULT\s*\(\s*CURRENT_TIME\s*\)/i', 'TIME NULL DEFAULT NULL', $sql) ?? $sql;
 
     $statements = [];
     $buffer = '';
@@ -175,7 +180,61 @@ function splitSqlStatements(string $sql): array
     if ($trimmed !== '') {
         $statements[] = $trimmed;
     }
-    return $statements;
+    return expandMultiAlterForTiDB($statements);
+}
+
+/**
+ * TiDB không cho phép vừa ADD COLUMN vừa ADD KEY/INDEX/CONSTRAINT cho chính cột đó trong 1 lệnh ALTER TABLE.
+ * Hàm này tự tách câu ALTER TABLE nhiều nhánh ADD thành từng câu ALTER TABLE riêng lẻ.
+ *
+ * @param array<int, string> $statements
+ * @return array<int, string>
+ */
+function expandMultiAlterForTiDB(array $statements): array
+{
+    $out = [];
+    foreach ($statements as $stmt) {
+        if (!preg_match('/^\s*ALTER\s+TABLE\s+(`?[\w]+`?)\s+(.*)$/si', $stmt, $m)) {
+            $out[] = $stmt;
+            continue;
+        }
+        $table = $m[1];
+        $body = trim($m[2]);
+        // Split top-level commas (outside quotes and parentheses)
+        $parts = [];
+        $buf = '';
+        $depth = 0;
+        $inS = false;
+        $inD = false;
+        $len = strlen($body);
+        for ($i = 0; $i < $len; $i++) {
+            $c = $body[$i];
+            if ($c === "'" && !$inD) { $inS = !$inS; $buf .= $c; continue; }
+            if ($c === '"' && !$inS) { $inD = !$inD; $buf .= $c; continue; }
+            if (!$inS && !$inD) {
+                if ($c === '(') $depth++;
+                elseif ($c === ')') $depth = max(0, $depth - 1);
+                elseif ($c === ',' && $depth === 0) {
+                    $p = trim($buf);
+                    if ($p !== '') $parts[] = $p;
+                    $buf = '';
+                    continue;
+                }
+            }
+            $buf .= $c;
+        }
+        $p = trim($buf);
+        if ($p !== '') $parts[] = $p;
+
+        if (count($parts) <= 1) {
+            $out[] = $stmt;
+            continue;
+        }
+        foreach ($parts as $part) {
+            $out[] = "ALTER TABLE {$table} {$part}";
+        }
+    }
+    return $out;
 }
 
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');

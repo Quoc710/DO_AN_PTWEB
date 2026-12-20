@@ -39,6 +39,9 @@ class Database
             $sslFlag = strtolower(trim((string) Env::get('DB_SSL', '')));
             if (in_array($sslFlag, ['1', 'true', 'yes', 'required'], true)) {
                 $sslCa = trim((string) Env::get('DB_SSL_CA', ''));
+                if ($sslCa === '' && is_file('/etc/ssl/certs/ca-certificates.crt')) {
+                    $sslCa = '/etc/ssl/certs/ca-certificates.crt';
+                }
                 if ($sslCa !== '' && is_file($sslCa)) {
                     $mysqlOptions[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
                 } else {
