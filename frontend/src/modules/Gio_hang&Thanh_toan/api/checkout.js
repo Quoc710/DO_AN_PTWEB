@@ -829,7 +829,7 @@
     const labelEl = $('btnPlaceOrderLabel');
     if (btn) btn.disabled = busy || state.items.length === 0;
     const defaultLabel = (state.order && state.order.TrangThai === 'cho_thanh_toan')
-      ? ('MỞ LẠI MÃ QR THANH TOÁN (#' + state.order.MaDon + ')')
+      ? 'MỞ LẠI MÃ QR THANH TOÁN'
       : 'ĐẶT HÀNG';
     if (labelEl) labelEl.textContent = busy ? (label || 'ĐANG XỬ LÝ...') : defaultLabel;
   }

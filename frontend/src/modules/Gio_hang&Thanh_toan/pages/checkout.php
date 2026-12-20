@@ -348,6 +348,6 @@ require __DIR__ . '/../components/header.php';
     </div>
 </div>
 
-<script src="/frontend/src/modules/Gio_hang%26Thanh_toan/api/checkout.js?v=15"></script>
+<script src="/frontend/src/modules/Gio_hang%26Thanh_toan/api/checkout.js?v=16"></script>
 <?php endif; ?>
 <?php require __DIR__ . '/../components/footer.php'; ?>
