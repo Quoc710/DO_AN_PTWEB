@@ -203,5 +203,5 @@ require $componentsDir . '/site_header.php';
     </div>
 </main>
 
-<script src="/frontend/src/modules/Storefront/api/storefront.js"></script>
+<script src="/frontend/src/modules/Storefront/api/storefront.js?v=2"></script>
 <?php require $componentsDir . '/site_footer.php'; ?>
