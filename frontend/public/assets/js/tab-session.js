@@ -14,6 +14,14 @@
     return typeof v === 'string' && ACCT_RE.test(v.trim());
   }
 
+  function isGuest(v) {
+    return typeof v === 'string' && v.trim() === 'guest';
+  }
+
+  function isPinValue(v) {
+    return isValidAcct(v) || isGuest(v);
+  }
+
   function randomTabId() {
     return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
   }
@@ -44,7 +52,7 @@
   function getTabAcct() {
     try {
       var v = (sessionStorage.getItem(STORAGE_KEY) || '').trim();
-      return isValidAcct(v) ? v : '';
+      return isPinValue(v) ? v : '';
     } catch (e) {
       return '';
     }
@@ -53,7 +61,7 @@
   function setTabAcct(acct) {
     try {
       var clean = typeof acct === 'string' ? acct.trim() : '';
-      if (isValidAcct(clean)) {
+      if (isPinValue(clean)) {
         sessionStorage.setItem(STORAGE_KEY, clean);
       } else {
         sessionStorage.removeItem(STORAGE_KEY);
@@ -63,18 +71,19 @@
 
   function clearTabAcct() {
     try {
-      sessionStorage.removeItem(STORAGE_KEY);
+      // Ghim tab này về chế độ Khách ('guest') sau khi Đăng xuất để khi bấm "Cửa hàng" không tự nhận lại phiên của tab khác
+      sessionStorage.setItem(STORAGE_KEY, 'guest');
       sessionStorage.removeItem(LAST_BOUND_KEY);
     } catch (e) {}
   }
 
   function decorateUrl(rawUrl, acct) {
-    if (!rawUrl || !isValidAcct(acct)) return rawUrl;
+    if (!rawUrl || !isPinValue(acct)) return rawUrl;
     try {
       var u = new URL(rawUrl, window.location.origin);
       if (u.origin !== window.location.origin) return rawUrl;
       var mod = (u.searchParams.get('module') || '').toLowerCase();
-      if (mod === 'auth' || mod === 'login' || u.pathname.indexOf('auth.html') !== -1) {
+      if (mod === 'auth' || mod === 'login' || mod === 'register' || u.pathname.indexOf('auth.html') !== -1 || u.pathname.indexOf('register.html') !== -1) {
         return rawUrl;
       }
       u.searchParams.set('_as', acct);
@@ -95,7 +104,7 @@
   }
 
   function replaceUrlWithAcct(acct) {
-    if (!isValidAcct(acct)) return;
+    if (!isPinValue(acct)) return;
     try {
       var u = new URL(window.location.href);
       if (u.searchParams.get('_as') !== acct) {
@@ -138,20 +147,47 @@
     var urlAcct = '';
     try {
       var q = new URLSearchParams(window.location.search).get('_as') || '';
-      if (isValidAcct(q)) urlAcct = q.trim();
+      if (isPinValue(q)) urlAcct = q.trim();
     } catch (e) {}
 
     var tabAcct = getTabAcct();
 
-    // 1. Nếu tài khoản ghim của tab đã bị đăng xuất khỏi server -> gỡ ghim và giữ trạng thái Khách (không tự nhảy sang tài khoản tab khác)
-    if (tabAcct && !isActive(tabAcct)) {
-      clearTabAcct();
-      tabAcct = '';
-      if (urlAcct && !isActive(urlAcct)) {
-        stripAsFromCurrentUrl();
-        urlAcct = '';
+    // 0. Nếu tab này vừa đăng xuất (ghim 'guest') hoặc URL chỉ định _as=guest -> giữ nguyên trạng thái Khách, KHÔNG tự nhận phiên của tab khác
+    if (urlAcct === 'guest' && !isValidAcct(tabAcct)) {
+      setTabAcct('guest');
+      tabAcct = 'guest';
+    }
+    if (tabAcct === 'guest') {
+      if (srv !== '') {
+        var nowG = Date.now();
+        var lastG = 0;
+        try { lastG = parseInt(sessionStorage.getItem(REDIRECT_GUARD_KEY) || '0', 10) || 0; } catch (e) {}
+        if (nowG - lastG > 1500) {
+          try { sessionStorage.setItem(REDIRECT_GUARD_KEY, String(nowG)); } catch (e) {}
+          window.location.replace(decorateUrl(window.location.href, 'guest'));
+          return;
+        }
       }
-      if (!srv) return;
+      replaceUrlWithAcct('guest');
+      return;
+    }
+
+    // 1. Nếu tài khoản ghim của tab đã bị đăng xuất khỏi server -> gỡ ghim về 'guest' (không tự nhảy sang tài khoản tab khác)
+    if (isValidAcct(tabAcct) && !isActive(tabAcct)) {
+      clearTabAcct();
+      tabAcct = 'guest';
+      if (srv !== '') {
+        var nowL = Date.now();
+        var lastL = 0;
+        try { lastL = parseInt(sessionStorage.getItem(REDIRECT_GUARD_KEY) || '0', 10) || 0; } catch (e) {}
+        if (nowL - lastL > 1500) {
+          try { sessionStorage.setItem(REDIRECT_GUARD_KEY, String(nowL)); } catch (e) {}
+          window.location.replace(decorateUrl(window.location.href, 'guest'));
+          return;
+        }
+      }
+      replaceUrlWithAcct('guest');
+      return;
     }
 
     // 2. Nếu URL mang _as hợp lệ đang còn sống trên server -> đồng bộ tabAcct theo URL
@@ -255,7 +291,7 @@
   // Nếu là trang tĩnh (vd dashboard.html) và URL đã có _as mà sessionStorage chưa có -> ghim ngay trước khi fetch chạy
   try {
     var initAs = new URLSearchParams(window.location.search).get('_as') || '';
-    if (isValidAcct(initAs) && !getTabAcct()) {
+    if (isPinValue(initAs) && !getTabAcct()) {
       setTabAcct(initAs);
     }
   } catch (e) {}
