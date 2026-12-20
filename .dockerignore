@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.docker.example
+!.env.smtp.example
+node_modules
+backend/vendor
+backend/storage/logs/*.log
+backend/storage/mail_logs/*
+backend/storage/private/*
+scratch
+*.bak
+*.tmp

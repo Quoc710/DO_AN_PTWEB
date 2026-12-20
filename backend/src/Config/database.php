@@ -32,6 +32,15 @@ class Database
                 PDO::ATTR_EMULATE_PREPARES => false,
                 PDO::MYSQL_ATTR_INIT_COMMAND => 'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci',
             ];
+            $sslFlag = strtolower(trim((string) (getenv('DB_SSL') ?: '')));
+            if (in_array($sslFlag, ['1', 'true', 'yes', 'required'], true)) {
+                $sslCa = trim((string) (getenv('DB_SSL_CA') ?: ''));
+                if ($sslCa !== '' && is_file($sslCa)) {
+                    $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
+                } else {
+                    $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
+                }
+            }
             try {
                 self::$instance = new PDO(
                     $dsn,

@@ -31,12 +31,24 @@ class Database
         $availableDrivers = PDO::getAvailableDrivers();
 
         try {
+            $mysqlOptions = [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::MYSQL_ATTR_INIT_COMMAND => 'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci',
+            ];
+            $sslFlag = strtolower(trim((string) Env::get('DB_SSL', '')));
+            if (in_array($sslFlag, ['1', 'true', 'yes', 'required'], true)) {
+                $sslCa = trim((string) Env::get('DB_SSL_CA', ''));
+                if ($sslCa !== '' && is_file($sslCa)) {
+                    $mysqlOptions[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
+                } else {
+                    $mysqlOptions[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
+                }
+            }
+
             if ($driver === 'mysql' && in_array('mysql', $availableDrivers, true)) {
                 $dsn = "mysql:host=$host;port=$port;dbname=$database;charset=utf8mb4";
-                return new PDO($dsn, $username, $password, [
-                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                ]);
+                return new PDO($dsn, $username, $password, $mysqlOptions);
             }
 
             if (($driver === 'sqlsrv' || $driver === 'sqlserver') && in_array('sqlsrv', $availableDrivers, true)) {
@@ -84,10 +96,7 @@ class Database
 
             if ($driver === 'mysql' || in_array('mysql', $availableDrivers, true)) {
                 $dsn = "mysql:host=$host;port=$port;dbname=$database;charset=utf8mb4";
-                return new PDO($dsn, $username, $password, [
-                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                ]);
+                return new PDO($dsn, $username, $password, $mysqlOptions);
             }
 
             throw new RuntimeException("Không tìm thấy PDO driver phù hợp. Các driver hiện có: " . implode(', ', $availableDrivers));
