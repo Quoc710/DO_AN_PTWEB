@@ -403,9 +403,6 @@ $navItems = [
             if (window.auraToast) {
                 window.auraToast('Vui lòng đăng nhập tài khoản để ' + (actionLabel || 'đặt mua hàng') + '.', 'error');
             }
-            setTimeout(function () {
-                window.location.href = '/index.php?module=auth';
-            }, 600);
             return false;
         }
         return true;
