@@ -2453,6 +2453,16 @@ class CheckoutModel
             throw new InvalidArgumentException('Mẫu này chưa mở nhận đặt may.');
         }
 
+        // Chặn thợ may tự đặt may thành phẩm từ chính mẫu Lookbook của mình đăng
+        if ($maKH > 0 && (int) ($design['MaNV'] ?? 0) > 0) {
+            $ownerStmt = $this->db->prepare('SELECT MaNV FROM KHACH_HANG WHERE MaKH = ? LIMIT 1');
+            $ownerStmt->execute([$maKH]);
+            $customerMaNV = (int) ($ownerStmt->fetchColumn() ?: 0);
+            if ($customerMaNV > 0 && $customerMaNV === (int) $design['MaNV']) {
+                throw new InvalidArgumentException('Bạn không thể tự đặt may thành phẩm từ mẫu Lookbook do chính mình đăng tải.');
+            }
+        }
+
         $sizeStmt = $this->db->prepare('SELECT 1 FROM LOOKBOOK_SIZE_CHART WHERE MaLookBook = ? AND SizeCode = ?');
         $sizeStmt->execute([$lookbookId, $sizeCode]);
         if (!$sizeStmt->fetchColumn()) throw new InvalidArgumentException('Size này hiện không có trong bảng size của mẫu.');

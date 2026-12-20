@@ -1079,7 +1079,11 @@ require $componentsDir . '/site_header.php';
                         <?php endif; ?>
 
                         <!-- Nút hành động gọn gàng -->
-                        <?php $isAdminLookbookView = !empty($isAdminView) || !empty($isAdmin); ?>
+                        <?php
+                            $isAdminLookbookView = !empty($isAdminView) || !empty($isAdmin);
+                            $loggedInTailorMaNV = !empty($isLoggedIn) ? (int) ($sessionUser['MaNV'] ?? (!empty($isTailor) ? ($tailor['MaNV'] ?? 0) : 0)) : 0;
+                            $isOwnTailorDesign = ($loggedInTailorMaNV > 0 && (int) ($lb['MaNV'] ?? 0) === $loggedInTailorMaNV);
+                        ?>
                         <div class="mt-auto pt-4 border-t border-slate-100 space-y-2">
                             <?php if ($isAdminLookbookView): ?>
                                 <div class="flex items-center gap-2">
@@ -1114,12 +1118,20 @@ require $componentsDir . '/site_header.php';
                                 </div>
 
                                 <?php if ((float) ($lb['GiaCongMay'] ?? 0) > 0): ?>
-                                    <button type="button"
-                                            onclick="openAffiliateBuyModal('<?= addslashes((string) $lb['TenLookBook']) ?>', '<?= addslashes((string) $lb['URLHinhAnh']) ?>', '<?= addslashes((string) $lb['MaVaiCode']) ?>', '<?= addslashes((string) $lb['TenSP']) ?>', <?= (float) ($lb['DonGia'] ?: 185000) ?>, '<?= addslashes((string) $lb['DinhLuongVai']) ?>', '<?= addslashes((string) $effectiveRef) ?>', '<?= addslashes((string) $tailorLabel) ?>', 'tailor', <?= $sizeChartJson ?>, <?= (int) $lb['MaLookBook'] ?>, <?= (float) $lb['GiaCongMay'] ?>)"
-                                            class="w-full py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-extrabold transition flex items-center justify-center gap-1.5">
-                                        <i class="fa-solid fa-scissors"></i>
-                                        <span>Đặt may thành phẩm (+<?= number_format((float) $lb['GiaCongMay'], 0, ',', '.') ?>₫ công)</span>
-                                    </button>
+                                    <?php if ($isOwnTailorDesign): ?>
+                                        <div class="w-full py-2.5 px-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed"
+                                             title="Bạn không thể tự đặt may thành phẩm từ mẫu do chính mình đăng">
+                                            <i class="fa-solid fa-user-check text-slate-400"></i>
+                                            <span>Mẫu của bạn · Không thể tự đặt may</span>
+                                        </div>
+                                    <?php else: ?>
+                                        <button type="button"
+                                                onclick="openAffiliateBuyModal('<?= addslashes((string) $lb['TenLookBook']) ?>', '<?= addslashes((string) $lb['URLHinhAnh']) ?>', '<?= addslashes((string) $lb['MaVaiCode']) ?>', '<?= addslashes((string) $lb['TenSP']) ?>', <?= (float) ($lb['DonGia'] ?: 185000) ?>, '<?= addslashes((string) $lb['DinhLuongVai']) ?>', '<?= addslashes((string) $effectiveRef) ?>', '<?= addslashes((string) $tailorLabel) ?>', 'tailor', <?= $sizeChartJson ?>, <?= (int) $lb['MaLookBook'] ?>, <?= (float) $lb['GiaCongMay'] ?>)"
+                                                class="w-full py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-extrabold transition flex items-center justify-center gap-1.5">
+                                            <i class="fa-solid fa-scissors"></i>
+                                            <span>Đặt may thành phẩm (+<?= number_format((float) $lb['GiaCongMay'], 0, ',', '.') ?>₫ công)</span>
+                                        </button>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             <?php else: ?>
                                 <div class="flex items-center gap-2">
