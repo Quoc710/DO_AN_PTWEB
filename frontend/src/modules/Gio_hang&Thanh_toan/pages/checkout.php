@@ -196,8 +196,8 @@ require __DIR__ . '/../components/header.php';
                 <div id="tailoringPaymentNotice" class="hidden mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 flex items-start gap-2.5">
                     <i class="fa-solid fa-scissors text-emerald-700 mt-0.5"></i>
                     <div>
-                        <strong class="block font-bold">Đơn hàng có sản phẩm Đặt may thành phẩm</strong>
-                        <span>Để Thợ may tiến hành cắt vải và may theo số đo/size đã chọn, đơn đặt may chỉ hỗ trợ thanh toán trước qua <strong>VietQR</strong> và yêu cầu đăng nhập tài khoản khách hàng.</span>
+                        <strong class="block font-bold">Đơn hàng đặt may thành phẩm</strong>
+                        <span>Sản phẩm được cắt vải và may đo riêng theo size bạn chọn, vì vậy đơn hàng áp dụng thanh toán trước qua <strong>chuyển khoản VietQR</strong> (không hỗ trợ thanh toán khi nhận hàng COD).</span>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
