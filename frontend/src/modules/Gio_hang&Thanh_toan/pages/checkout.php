@@ -212,14 +212,15 @@ require __DIR__ . '/../components/header.php';
                             <span class="text-[12px] text-on-surface-variant">Quét QR bằng mọi app ngân hàng. Đơn được xác nhận ngay khi nhận tiền.</span>
                         </span>
                     </label>
-                    <label class="payment-option flex items-start gap-3 border-2 border-surface-container-high rounded-xl p-4 cursor-pointer transition-all">
-                        <input type="radio" name="paymentMethod" value="cod" class="mt-1 accent-slate-900">
+                    <label class="payment-option flex items-start gap-3 border-2 border-surface-container-high rounded-xl p-4 opacity-50 cursor-not-allowed transition-all" title="Vải cắt theo mét yêu cầu và đơn đặt may chỉ hỗ trợ thanh toán trước qua VietQR">
+                        <input type="radio" name="paymentMethod" value="cod" class="mt-1 accent-slate-900" disabled>
                         <span class="flex flex-col gap-1">
                             <span class="flex items-center gap-2 font-semibold text-on-surface">
-                                <span class="material-symbols-outlined text-[20px] text-emerald-700">local_shipping</span>
+                                <span class="material-symbols-outlined text-[20px] text-slate-400">local_shipping</span>
                                 Thanh toán khi nhận hàng (COD)
+                                <span class="bg-slate-200 text-slate-600 text-[10px] font-bold px-1.5 py-0.5 rounded">Không áp dụng</span>
                             </span>
-                            <span class="text-[12px] text-on-surface-variant">Kiểm tra vải rồi mới thanh toán cho nhân viên giao hàng.</span>
+                            <span class="text-[12px] text-on-surface-variant">Vải được cắt theo đúng số mét yêu cầu nên chỉ hỗ trợ thanh toán trước qua VietQR.</span>
                         </span>
                     </label>
                 </div>
@@ -348,6 +349,6 @@ require __DIR__ . '/../components/header.php';
     </div>
 </div>
 
-<script src="/frontend/src/modules/Gio_hang%26Thanh_toan/api/checkout.js?v=16"></script>
+<script src="/frontend/src/modules/Gio_hang%26Thanh_toan/api/checkout.js?v=17"></script>
 <?php endif; ?>
 <?php require __DIR__ . '/../components/footer.php'; ?>

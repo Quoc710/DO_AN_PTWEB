@@ -54,8 +54,8 @@ class CheckoutController
             $items = is_array($body['items'] ?? null) ? $body['items'] : [];
             $shippingMethod = strtolower((string) ($body['shippingMethod'] ?? 'standard'));
             $method = strtolower((string) ($body['method'] ?? 'vietqr'));
-            if (!in_array($method, ['vietqr', 'cod'], true)) {
-                $method = 'vietqr';
+            if ($method !== 'vietqr') {
+                throw new InvalidArgumentException('Hiện cửa hàng chỉ hỗ trợ thanh toán trước qua chuyển khoản VietQR (không áp dụng COD).');
             }
 
             // Không tạo QR nếu chủ shop chưa nhập tài khoản nhận tiền của mình.
