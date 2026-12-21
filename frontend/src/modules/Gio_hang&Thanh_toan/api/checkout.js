@@ -317,22 +317,21 @@
   }
 
   function selectedMethod() {
-    const radio = document.querySelector('input[name="paymentMethod"]:checked');
-    return radio ? radio.value : 'vietqr';
+    return 'vietqr';
   }
 
   function syncPaymentOptions() {
     const isTailoring = Boolean(state.orderMeta && state.orderMeta.orderType === 'dat_may');
     const codRadio = document.querySelector('input[name="paymentMethod"][value="cod"]');
     const vietqrRadio = document.querySelector('input[name="paymentMethod"][value="vietqr"]');
-    if (isTailoring) {
-      if (vietqrRadio) vietqrRadio.checked = true;
-      if (codRadio) codRadio.disabled = true;
-      const notice = $('tailoringPaymentNotice');
-      if (notice) notice.classList.remove('hidden');
-    } else if (codRadio) {
-      codRadio.disabled = false;
+    if (vietqrRadio) vietqrRadio.checked = true;
+    if (codRadio) {
+      codRadio.checked = false;
+      codRadio.disabled = true;
     }
+    state.method = 'vietqr';
+    const notice = $('tailoringPaymentNotice');
+    if (notice) notice.classList.toggle('hidden', !isTailoring);
 
     document.querySelectorAll('.payment-option').forEach((label) => {
       const radio = label.querySelector('input[name="paymentMethod"]');

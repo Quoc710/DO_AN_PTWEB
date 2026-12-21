@@ -469,6 +469,11 @@ class CheckoutModel
             throw new InvalidArgumentException('Vui lòng nhập địa chỉ nhận hàng chi tiết.');
         }
 
+        $method = strtolower(trim($method));
+        if ($method !== 'vietqr') {
+            throw new InvalidArgumentException('Hiện cửa hàng chỉ hỗ trợ thanh toán trước qua chuyển khoản VietQR (không áp dụng COD).');
+        }
+
         if (($orderMeta['loaiDon'] ?? 'mua_vai') === 'dat_may') {
             if ($maKH <= 0) throw new InvalidArgumentException('Đăng nhập tài khoản khách hàng để đặt may thành phẩm.');
             if ($method !== 'vietqr') throw new InvalidArgumentException('Đơn đặt may cần thanh toán VietQR trước khi thợ bắt đầu làm.');
